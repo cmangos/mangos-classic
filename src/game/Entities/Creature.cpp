@@ -655,6 +655,9 @@ void Creature::ResetEntry(bool respawn)
         }
         else
             UpdateEntry(m_originalEntry, data, eventData, false);
+
+        if (data && data->spawnTemplate->relayId)
+            GetMap()->ScriptsStart(SCRIPT_TYPE_RELAY, data->spawnTemplate->relayId, this, nullptr);
     }
     else
         UpdateEntry(m_originalEntry, data, eventData, false);
