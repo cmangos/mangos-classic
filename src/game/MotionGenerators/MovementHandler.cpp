@@ -341,25 +341,6 @@ void WorldSession::HandleMoveTeleportAckOpcode(WorldPacket& recv_data)
     uint32 newzone, newarea;
     _player->GetZoneAndAreaId(newzone, newarea);
 
-#ifdef ENABLE_PLAYERBOTS
-    // new zone
-    if (old_zone != newzone)
-        _player->UpdateZone(newzone, newarea);
-
-    // honorless target
-    if (_player->pvpInfo.inPvPEnforcedArea)
-        _player->CastSpell(_player, 2479, TRIGGERED_OLD_TRIGGERED);
-
-    // reset moving for bot if any
-    if (_player->GetPlayerbotAI() && !_player->GetMotionMaster()->empty())
-    {
-        if (MovementGenerator* movgen = _player->GetMotionMaster()->top())
-            movgen->Reset(*_player);
-    }
-
-    // send MSG_MOVE_TELEPORT to observers around new position
-    SendTeleportToObservers(dest.coord_x, dest.coord_y, dest.coord_z, dest.orientation);
-#else
     _player->UpdateZone(newzone, newarea);
 
     // new zone
@@ -369,6 +350,17 @@ void WorldSession::HandleMoveTeleportAckOpcode(WorldPacket& recv_data)
         if (_player->pvpInfo.inPvPEnforcedArea)
             _player->CastSpell(_player, 2479, TRIGGERED_OLD_TRIGGERED);
     }
+
+#ifdef ENABLE_PLAYERBOTS
+    // reset moving for bot if any
+    if (_player->GetPlayerbotAI() && !_player->GetMotionMaster()->empty())
+    {
+        if (MovementGenerator* movgen = _player->GetMotionMaster()->top())
+            movgen->Reset(*_player);
+    }
+
+    // send MSG_MOVE_TELEPORT to observers around new position
+    SendTeleportToObservers(dest.coord_x, dest.coord_y, dest.coord_z, dest.orientation);
 #endif
 
     m_anticheat->Teleport({ dest.coord_x, dest.coord_y, dest.coord_z, dest.orientation });
