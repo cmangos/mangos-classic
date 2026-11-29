@@ -2261,6 +2261,8 @@ void Player::RemoveFromWorld()
         ///- Release charmed creatures, unsummon totems and remove pets/guardians
         sWorld.SetOnlinePlayer(GetTeam(), getRace(), getClass(), false);
         UnsummonAllTotems();
+        // the traps leave the map with the player, its other objects, such as portals, stay without it
+        RemoveAllTraps();
     }
 
     for (int i = PLAYER_SLOT_START; i < PLAYER_SLOT_END; ++i)
@@ -2283,6 +2285,28 @@ void Player::RemoveFromWorld()
     }
 
     Unit::RemoveFromWorld();
+}
+
+void Player::RemoveAllTraps()
+{
+    // out of the list first: Delete() removes an object from the world at once, which looks its owner up
+    std::vector<GameObject*> traps;
+    for (GameObjectList::iterator itr = m_gameObj.begin(); itr != m_gameObj.end();)
+    {
+        if ((*itr)->GetGoType() == GAMEOBJECT_TYPE_TRAP)
+        {
+            traps.push_back(*itr);
+            itr = m_gameObj.erase(itr);
+        }
+        else
+            ++itr;
+    }
+
+    for (GameObject* trap : traps)
+    {
+        trap->SetRespawnTime(0);
+        trap->Delete();
+    }
 }
 
 float Player::GetNativeScale() const

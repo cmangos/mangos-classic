@@ -892,6 +892,7 @@ class Player : public Unit
 
         void AddToWorld() override;
         void RemoveFromWorld() override;
+        void RemoveAllTraps();
 
         float GetNativeScale() const override;
 
