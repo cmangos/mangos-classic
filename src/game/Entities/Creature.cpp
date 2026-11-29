@@ -1320,13 +1320,14 @@ void Creature::SelectLevel(uint32 forcedLevel /*= USE_DEFAULT_DATABASE_LEVEL*/)
     {
         // Use Creature Stats to calculate stat values
 
-        if (cinfo->HealthMultiplier >= 0)
+        // a negative ArmorMultiplier takes health, mana, armor and damage from the old fields
+        if (cinfo->HealthMultiplier >= 0 && cinfo->ArmorMultiplier >= 0)
             health = cCLS->BaseHealth;
         // health
         if (cinfo->HealthMultiplier > 0)
             healthMultiplier = cinfo->HealthMultiplier;
 
-        if (cinfo->PowerMultiplier >= 0)
+        if (cinfo->PowerMultiplier >= 0 && cinfo->ArmorMultiplier >= 0)
             mana = cCLS->BaseMana;
         // mana
         if (cinfo->PowerMultiplier > 0)
@@ -1374,26 +1375,32 @@ void Creature::SelectLevel(uint32 forcedLevel /*= USE_DEFAULT_DATABASE_LEVEL*/)
             spirit = cCLS->Spirit * cinfo->SpiritMultiplier;
     }
 
-    if (!usedDamageMulti || armor == -1.f) // some field needs to default to old db fields
+    if (!usedDamageMulti || health == static_cast<uint32>(-1) || mana == static_cast<uint32>(-1) || armor == -1.f) // some field needs to default to old db fields
     {
         if (forcedLevel == USE_DEFAULT_DATABASE_LEVEL || (forcedLevel >= minlevel && forcedLevel <= maxlevel))
         {
             // Use old style to calculate stat values
             float rellevel = maxlevel == minlevel ? 0 : (float(level - minlevel)) / (maxlevel - minlevel);
 
-            // health, mana and armor
-            if (armor == -1.f)
+            // health
+            if (health == static_cast<uint32>(-1))
             {
                 uint32 minhealth = std::min(cinfo->MaxLevelHealth, cinfo->MinLevelHealth);
                 uint32 maxhealth = std::max(cinfo->MaxLevelHealth, cinfo->MinLevelHealth);
                 health = uint32(minhealth + uint32(rellevel * (maxhealth - minhealth)));
+            }
 
+            // mana
+            if (mana == static_cast<uint32>(-1))
+            {
                 uint32 minmana = std::min(cinfo->MaxLevelMana, cinfo->MinLevelMana);
                 uint32 maxmana = std::max(cinfo->MaxLevelMana, cinfo->MinLevelMana);
                 mana = minmana + uint32(rellevel * (maxmana - minmana));
-
-                armor = cinfo->Armor;
             }
+
+            // armor
+            if (armor == -1.f)
+                armor = cinfo->Armor;
 
             // damage
             if (!usedDamageMulti)
