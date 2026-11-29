@@ -15107,19 +15107,17 @@ void Player::_LoadMails(std::unique_ptr<QueryResult> queryResult)
 
 void Player::LoadPet()
 {
-    // fixme: the pet should still be loaded if the player is not in world
-    // just not added to the map
-    if (IsInWorld())
+    Pet* pet = new Pet;
+    // outside the world, as at a login that ends with a teleport, the pet is kept as temporarily unsummoned and summoned when
+    // the teleport ends: the spawn position, which reads the map, is only needed in the world
+    Position const spawnPos = IsInWorld() ? pet->GetPetSpawnPosition(this) : GetPosition();
+    if (!pet->LoadPetFromDB(this, spawnPos, 0, 0, true, 0, true))
     {
-        Pet* pet = new Pet;
-        if (!pet->LoadPetFromDB(this, pet->GetPetSpawnPosition(this), 0, 0, true, 0, true))
-        {
-            delete pet;
-            return;
-        }
-        if (IsMounted())
-            pet->SetModeFlags(PET_MODE_DISABLE_ACTIONS);
+        delete pet;
+        return;
     }
+    if (IsMounted())
+        pet->SetModeFlags(PET_MODE_DISABLE_ACTIONS);
 }
 
 void Player::_LoadQuestStatus(std::unique_ptr<QueryResult> queryResult)
