@@ -1911,11 +1911,14 @@ void GameObject::Use(Unit* user, SpellEntry const* spellInfo)
 
             if (info->spellcaster.partyOnly)
             {
-                Unit* caster = GetOwner();
-                if (!caster || caster->GetTypeId() != TYPEID_PLAYER)
+                // the owner may have left the map, through its own portal for instance: only its guid is needed
+                ObjectGuid const& ownerGuid = GetOwnerGuid();
+                if (!ownerGuid.IsPlayer() || user->GetTypeId() != TYPEID_PLAYER)
                     return;
 
-                if (user->GetTypeId() != TYPEID_PLAYER || !user->IsInGroup(caster))
+                Player* player = static_cast<Player*>(user);
+                Group* group = player->GetGroup();
+                if (player->GetObjectGuid() != ownerGuid && (!group || !group->IsMember(ownerGuid)))
                     return;
             }
 
