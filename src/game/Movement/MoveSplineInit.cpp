@@ -129,25 +129,29 @@ namespace Movement
 
         GenericTransport* transport = unit.GetTransport();
 
-        Location real_position(unit.GetPositionX(), unit.GetPositionY(), unit.GetPositionZ(), unit.GetOrientation());
-
-        // If boarded use current local position
-        if (transport)
-            transport->CalculatePassengerOffset(real_position.x, real_position.y, real_position.z, &real_position.orientation);
-
-        // there is a big chane that current position is unknown if current state is not finalized, need compute it
-        // this also allows calculate spline position and update map position in much greater intervals
+        Location current_position;
         if (!move_spline.Finalized())
-            real_position = move_spline.ComputePosition();
+        {
+            // the spline is cleared below: the unit stays at its point on the spline, where clients see it stop
+            unit.UpdateSplinePosition(true);
+            unit.GetPosition(current_position.x, current_position.y, current_position.z, transport);
+        }
+        else
+        {
+            // current position, local when boarded
+            current_position = Location(unit.GetPositionX(), unit.GetPositionY(), unit.GetPositionZ(), unit.GetOrientation());
+            if (transport)
+                transport->CalculatePassengerOffset(current_position.x, current_position.y, current_position.z, &current_position.orientation);
+        }
 
         if (args.path.empty())
         {
             // should i do the things that user should do?
-            MoveTo(real_position);
+            MoveTo(current_position);
         }
 
         // corrent first vertex
-        args.path[0] = real_position;
+        args.path[0] = current_position;
 
         args.splineId = splineCounter++;
 
@@ -164,7 +168,7 @@ namespace Movement
             data << transport->GetPackGUID();
         }
 
-        data << real_position.x << real_position.y << real_position.z;
+        data << current_position.x << current_position.y << current_position.z;
         data << move_spline.GetId();
         data << uint8(MonsterMoveStop);
         unit.SendMessageToAllWhoSeeMeMove(data, ObjectGuid());
