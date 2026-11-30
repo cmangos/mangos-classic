@@ -427,6 +427,7 @@ void AreaAura::Update(uint32 diff)
                 case AREA_AURA_PARTY:
                 {
                     Group* pGroup = nullptr;
+                    Unit* petOwner = caster;
 
                     // Handle aura party for players
                     if (owner->IsPlayer())
@@ -450,6 +451,9 @@ void AreaAura::Update(uint32 diff)
                             }
                             break;
                         }
+
+                        // without a group, the pet of the player gets the aura of any unit of the player (totem, guardian...)
+                        petOwner = owner;
                     }
                     else    // handle aura party for creatures
                     {
@@ -470,9 +474,9 @@ void AreaAura::Update(uint32 diff)
                     // add owner
                     if (owner != caster && caster->IsWithinDistInMap(owner, m_radius))
                         targets.push_back(owner);
-                    // add caster's pet
-                    Unit* pet = caster->GetPet();
-                    if (pet && caster->IsWithinDistInMap(pet, m_radius))
+                    // add the pet of a player owner, else the caster's pet
+                    Unit* pet = petOwner->GetPet();
+                    if (pet && pet->IsAlive() && caster->IsWithinDistInMap(pet, m_radius))
                         targets.push_back(pet);
 
                     break;
@@ -622,7 +626,7 @@ void AreaAura::Update(uint32 diff)
                     if (!checkTarget || !pGroup->SameSubGroup(check, checkTarget))
                         target->RemoveSingleAuraFromSpellAuraHolder(GetId(), GetEffIndex(), GetCasterGuid());
                 }
-                else
+                else if (!check || check != target->GetBeneficiaryPlayer()) // without a group, only the units of one player share it
                     target->RemoveSingleAuraFromSpellAuraHolder(GetId(), GetEffIndex(), GetCasterGuid());
             }
         }
