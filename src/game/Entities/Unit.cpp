@@ -11044,6 +11044,10 @@ void Unit::UpdateSplineMovement(uint32 t_diff)
         POSITION_UPDATE_DELAY = 400,
     };
 
+    // a position set in place reaches the map here, outside of any grid visit
+    if (m_needsMapRelocation)
+        RelocateOnMap(GetPosition());
+
     if (movespline->Finalized())
         return;
 #ifdef BUILD_METRICS
@@ -11119,8 +11123,16 @@ void Unit::UpdateSplinePosition(bool relocateOnly)
     if (relocateOnly)
     {
         Relocate(pos.x, pos.y, pos.z, pos.o);
+        m_needsMapRelocation = true;
         return;
     }
+
+    RelocateOnMap(pos);
+}
+
+void Unit::RelocateOnMap(Position const& pos)
+{
+    m_needsMapRelocation = false;
 
     if (IsPlayer())
         static_cast<Player*>(this)->SetPosition(pos.x, pos.y, pos.z, pos.o);
