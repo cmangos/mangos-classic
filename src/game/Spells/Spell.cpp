@@ -2650,6 +2650,10 @@ void Spell::SetTargetMap(SpellEffectIndex effIndex, uint32 targetMode, bool targ
                 {
                     Player* target = itr->getSource();
 
+                    // the units of a member on another map belong to another map thread
+                    if (target && !m_caster->IsInMap(target))
+                        continue;
+
                     // CanAssist check duel and controlled by enemy
                     if (target)
                     {
