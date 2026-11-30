@@ -4745,7 +4745,9 @@ void Spell::EffectSummonObject(SpellEffectIndex eff_idx)
 
     if (ObjectGuid guid = m_caster->m_ObjectSlotGuid[slot])
     {
-        if (GameObject* obj = m_caster ? m_caster->GetMap()->GetGameObject(guid) : nullptr)
+        // the slot keeps the guid of a vanished object, which the map can give again to another unit's object
+        GameObject* obj = m_caster->GetMap()->GetGameObject(guid);
+        if (obj && obj->GetOwnerGuid() == m_caster->GetObjectGuid())
         {
             obj->SetLootState(GO_JUST_DEACTIVATED);
             m_caster->RemoveGameObject(obj, false, m_spellInfo->Id != obj->GetSpellId());
