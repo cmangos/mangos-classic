@@ -2161,6 +2161,7 @@ class Unit : public WorldObject
         GameObject* GetGameObject(uint32 spellId) const;
         void AddGameObject(GameObject* gameObj);
         void AddWildGameObject(GameObject* gameObj);
+        void AddLinkedTrap(GameObject* linkedTrap);
         void RemoveGameObject(GameObject* gameObj, bool del, bool removeAura = true);
         void RemoveGameObject(uint32 spellid, bool del);
         void RemoveAllGameObjects();
@@ -2516,6 +2517,7 @@ class Unit : public WorldObject
         GameObjectList m_gameObj;
         typedef std::map<uint32, ObjectGuid> WildGameObjectMap;
         WildGameObjectMap m_wildGameObjs;
+        GuidSet m_linkedTraps;                              // traps linked to this unit's objects, which carry it as owner
         bool m_isSorted;
         uint32 m_transform;
 

@@ -1274,6 +1274,10 @@ GameObject* GameObject::SummonLinkedTrapIfAny() const
     GetMap()->Add(linkedGO);
     linkedGO->AIM_Initialize();
 
+    // the trap is not in the owner's m_gameObj, the owner keeps its guid apart
+    if (Unit* owner = GetOwner())
+        owner->AddLinkedTrap(linkedGO);
+
     return linkedGO;
 }
 

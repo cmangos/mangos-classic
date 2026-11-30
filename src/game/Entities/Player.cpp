@@ -2302,6 +2302,15 @@ void Player::RemoveAllTraps()
             ++itr;
     }
 
+    for (ObjectGuid const& guid : m_linkedTraps)
+    {
+        // the guid of a trap already gone can name another unit's object
+        GameObject* trap = GetMap()->GetGameObject(guid);
+        if (trap && trap->GetOwnerGuid() == GetObjectGuid())
+            traps.push_back(trap);
+    }
+    m_linkedTraps.clear();
+
     for (GameObject* trap : traps)
     {
         trap->SetRespawnTime(0);

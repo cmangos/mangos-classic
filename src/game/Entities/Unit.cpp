@@ -5787,6 +5787,20 @@ void Unit::AddWildGameObject(GameObject* gameObj)
     }
 }
 
+void Unit::AddLinkedTrap(GameObject* linkedTrap)
+{
+    // Remove outdated linked traps
+    for (GuidSet::iterator itr = m_linkedTraps.begin(); itr != m_linkedTraps.end();)
+    {
+        if (GetMap()->GetGameObject(*itr))
+            ++itr;
+        else
+            m_linkedTraps.erase(itr++);
+    }
+
+    m_linkedTraps.insert(linkedTrap->GetObjectGuid());
+}
+
 void Unit::RemoveGameObject(GameObject* gameObj, bool del, bool removeAura)
 {
     MANGOS_ASSERT(gameObj && gameObj->GetOwnerGuid() == GetObjectGuid());
@@ -5853,6 +5867,7 @@ void Unit::RemoveAllGameObjects()
     // wild summoned GOs - only remove references, do not remove GOs
     m_gameObj.clear();
     m_wildGameObjs.clear();
+    m_linkedTraps.clear();
 
     // the slots name objects of this map, other maps give the same guids to other objects
     for (ObjectGuid& guid : m_ObjectSlotGuid)
