@@ -778,6 +778,9 @@ void BattleGround::EndBattleGround(Team winner)
         if (plr->HasAuraType(SPELL_AURA_SPIRIT_OF_REDEMPTION))
             plr->RemoveSpellsCausingAura(SPELL_AURA_MOD_SHAPESHIFT);
 
+        // A corpse is raised without a stop, a living player or a ghost is stopped for everyone below
+        const bool stopForEveryone = plr->IsAlive() || plr->HasAuraType(SPELL_AURA_GHOST);
+
         if (!plr->IsAlive())
         {
             plr->ResurrectPlayer(1.0f);
@@ -827,6 +830,9 @@ void BattleGround::EndBattleGround(Team winner)
         plr->CombatStopWithPets(true);
 
         BlockMovement(plr);
+        // The client stops its player without telling the other clients: stop the player for everyone
+        if (stopForEveryone)
+            plr->StopMoving(true);
 
         sBattleGroundMgr.BuildPvpLogDataPacket(data, this);
         plr->GetSession()->SendPacket(data);
