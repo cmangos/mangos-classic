@@ -296,80 +296,78 @@ void WorldSession::HandleMoveTeleportAckOpcode(WorldPacket& recv_data)
     DEBUG_LOG("Guid: %s", guid.GetString().c_str());
     DEBUG_LOG("Counter %u, time %u", counter, time / IN_MILLISECONDS);
 
-    Unit* mover = _player->GetMover();
-    Player* plMover = mover->GetTypeId() == TYPEID_PLAYER ? (Player*)mover : nullptr;
-
-    if (!plMover || !plMover->IsBeingTeleportedNear())
+    // the client acknowledges the teleport of its player whatever unit it moves
+    if (!_player->IsBeingTeleportedNear())
         return;
 
-    if (guid != plMover->GetObjectGuid())
+    if (guid != _player->GetObjectGuid())
         return;
 
     m_anticheat->OrderAck(recv_data.GetOpcode(), counter);
 
-    plMover->SetSemaphoreTeleportNear(false);
+    _player->SetSemaphoreTeleportNear(false);
 
     // the position is the destination since the order, the zone still the one before the teleport
-    uint32 old_zone = plMover->GetCachedZoneId();
+    uint32 old_zone = _player->GetCachedZoneId();
 
-    WorldLocation const& dest = plMover->GetTeleportDest();
+    WorldLocation const& dest = _player->GetTeleportDest();
 
 #ifdef ENABLE_PLAYERBOTS
     // interrupt moving for bot if any
-    if (plMover->GetPlayerbotAI() && !plMover->GetMotionMaster()->empty())
+    if (_player->GetPlayerbotAI() && !_player->GetMotionMaster()->empty())
     {
-        if (MovementGenerator* movgen = plMover->GetMotionMaster()->top())
-            movgen->Interrupt(*plMover);
+        if (MovementGenerator* movgen = _player->GetMotionMaster()->top())
+            movgen->Interrupt(*_player);
     }
 #endif
 
-    plMover->SetDelayedZoneUpdate(false, 0);
+    _player->SetDelayedZoneUpdate(false, 0);
 
-    plMover->SetPosition(dest.coord_x, dest.coord_y, dest.coord_z, dest.orientation, true);
+    _player->SetPosition(dest.coord_x, dest.coord_y, dest.coord_z, dest.orientation, true);
 
 #ifdef ENABLE_PLAYERBOTS
-    plMover->m_movementInfo.ChangePosition(dest.coord_x, dest.coord_y, dest.coord_z, dest.orientation);
+    _player->m_movementInfo.ChangePosition(dest.coord_x, dest.coord_y, dest.coord_z, dest.orientation);
 #endif
 
-    plMover->SetFallInformation(0, dest.coord_z);
+    _player->SetFallInformation(0, dest.coord_z);
 
     GenericTransport* currentTransport = nullptr;
-    if (plMover->m_teleportTransport)
-        currentTransport = plMover->GetMap()->GetTransport(plMover->m_teleportTransport);
+    if (_player->m_teleportTransport)
+        currentTransport = _player->GetMap()->GetTransport(_player->m_teleportTransport);
     if (currentTransport)
-        currentTransport->AddPassenger(plMover);
-    plMover->m_teleportTransport = ObjectGuid();
+        currentTransport->AddPassenger(_player);
+    _player->m_teleportTransport = ObjectGuid();
 
     uint32 newzone, newarea;
-    plMover->GetZoneAndAreaId(newzone, newarea);
+    _player->GetZoneAndAreaId(newzone, newarea);
 
 #ifdef ENABLE_PLAYERBOTS
     // new zone
     if (old_zone != newzone)
-        plMover->UpdateZone(newzone, newarea);
+        _player->UpdateZone(newzone, newarea);
 
     // honorless target
-    if (plMover->pvpInfo.inPvPEnforcedArea)
-        plMover->CastSpell(plMover, 2479, TRIGGERED_OLD_TRIGGERED);
+    if (_player->pvpInfo.inPvPEnforcedArea)
+        _player->CastSpell(_player, 2479, TRIGGERED_OLD_TRIGGERED);
 
     // reset moving for bot if any
-    if (plMover->GetPlayerbotAI() && !plMover->GetMotionMaster()->empty())
+    if (_player->GetPlayerbotAI() && !_player->GetMotionMaster()->empty())
     {
-        if (MovementGenerator* movgen = plMover->GetMotionMaster()->top())
-            movgen->Reset(*plMover);
+        if (MovementGenerator* movgen = _player->GetMotionMaster()->top())
+            movgen->Reset(*_player);
     }
 
     // send MSG_MOVE_TELEPORT to observers around new position
     SendTeleportToObservers(dest.coord_x, dest.coord_y, dest.coord_z, dest.orientation);
 #else
-    plMover->UpdateZone(newzone, newarea);
+    _player->UpdateZone(newzone, newarea);
 
     // new zone
     if (old_zone != newzone)
     {
         // honorless target
-        if (plMover->pvpInfo.inPvPEnforcedArea)
-            plMover->CastSpell(plMover, 2479, TRIGGERED_OLD_TRIGGERED);
+        if (_player->pvpInfo.inPvPEnforcedArea)
+            _player->CastSpell(_player, 2479, TRIGGERED_OLD_TRIGGERED);
     }
 #endif
 
@@ -382,8 +380,8 @@ void WorldSession::HandleMoveTeleportAckOpcode(WorldPacket& recv_data)
     GetPlayer()->ProcessDelayedOperations();
 
     // a teleport takes the client out of the fly mode
-    if (plMover->IsInFlyMode())
-        plMover->SetCanFly(true);
+    if (_player->IsInFlyMode())
+        _player->SetCanFly(true);
 }
 
 void WorldSession::HandleMovementOpcodes(WorldPacket& recv_data)
