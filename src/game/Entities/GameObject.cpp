@@ -854,8 +854,8 @@ void GameObject::SaveToDB(uint32 mapid) const
        << GetFloatValue(GAMEOBJECT_ROTATION + 1) << ", "
        << GetFloatValue(GAMEOBJECT_ROTATION + 2) << ", "
        << GetFloatValue(GAMEOBJECT_ROTATION + 3) << ", "
-       << m_respawnDelay << ", "
-       << m_respawnDelay << ")";
+       << data.spawntimesecsmin << ", "
+       << data.spawntimesecsmax << ")";
 
     WorldDatabase.BeginTransaction();
     WorldDatabase.PExecuteLog("DELETE FROM gameobject WHERE guid = '%u'", GetGUIDLow());
