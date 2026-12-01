@@ -683,6 +683,20 @@ void WorldSession::HandleMoveRootAck(WorldPacket& recv_data)
 
     Unit* mover = _player->GetMover();
 
+    // the client acknowledges the root of its player whatever unit it moves: the root flag alone follows the root state
+    // of the server
+    if (mover != _player && guid == _player->GetObjectGuid())
+    {
+        if (_player->IsImmobilizedState())
+        {
+            _player->m_movementInfo.RemoveMovementFlag(movementFlagsMask);
+            _player->m_movementInfo.AddMovementFlag(MOVEFLAG_ROOT);
+        }
+        else
+            _player->m_movementInfo.RemoveMovementFlag(MOVEFLAG_ROOT);
+        return;
+    }
+
     if (mover->GetObjectGuid() != guid)
         return;
 
