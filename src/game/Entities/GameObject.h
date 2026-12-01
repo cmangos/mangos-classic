@@ -493,6 +493,16 @@ struct GameObjectInfo
         return autoCloseTime / 0x10000;
     }
 
+    bool KeepsLockWhenOpened() const                        // a door or a button that closes by itself stays locked
+    {
+        switch (type)
+        {
+            case GAMEOBJECT_TYPE_DOOR:
+            case GAMEOBJECT_TYPE_BUTTON:      return GetAutoCloseTime() != 0;
+            default: return false;
+        }
+    }
+
     uint32 GetLootId() const
     {
         switch (type)
