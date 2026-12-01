@@ -17886,6 +17886,26 @@ void Player::LeaveBattleground(bool teleportToEntryPoint)
     }
 }
 
+void Player::RemoveBattleGroundQueueIdForInstance(uint32 instanceId)
+{
+    if (!instanceId)
+        return;
+
+    for (uint32 i = 0; i < PLAYER_MAX_BATTLEGROUND_QUEUES; ++i)
+    {
+        if (m_bgBattleGroundQueueID[i].invitedToInstance != instanceId)
+            continue;
+
+        m_bgBattleGroundQueueID[i].bgQueueTypeId = BATTLEGROUND_QUEUE_NONE;
+        m_bgBattleGroundQueueID[i].invitedToInstance = 0;
+
+        WorldPacket data;
+        sBattleGroundMgr.BuildBattleGroundStatusPacket(data, false, BATTLEGROUND_TYPE_NONE, 0, 0, i, STATUS_NONE, 0, 0);
+        GetSession()->SendPacket(data);
+        return;
+    }
+}
+
 bool Player::CanJoinToBattleground() const
 {
     // check Deserter debuff

@@ -1953,6 +1953,10 @@ class Player : public Unit
             }
         }
 
+        // frees the queue slot of the accepted invitation to a battleground that the player leaves without being in it,
+        // and clears that slot on the client
+        void RemoveBattleGroundQueueIdForInstance(uint32 instanceId);
+
         void SetInviteForBattleGroundQueueType(BattleGroundQueueTypeId bgQueueTypeId, uint32 instanceId)
         {
             for (auto& i : m_bgBattleGroundQueueID)

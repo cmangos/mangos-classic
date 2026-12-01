@@ -98,7 +98,9 @@ void WorldSession::HandleMoveWorldportAckOpcode()
                        " (map:%u, x:%f, y:%f, z:%f) Trying to port him to his previous place..",
                        GetPlayer()->GetGuidStr().c_str(), loc.mapid, loc.coord_x, loc.coord_y, loc.coord_z);
 
-            // without the id of a battleground that is gone, the player cannot be sent back onto a battleground map
+            // without the id of a battleground that is gone, the player cannot be sent back onto a battleground map; the
+            // queue slot of its invitation is freed, as at a leave
+            GetPlayer()->RemoveBattleGroundQueueIdForInstance(GetPlayer()->GetBattleGroundId());
             GetPlayer()->SetBattleGroundId(0, BATTLEGROUND_TYPE_NONE);
             GetPlayer()->SetBGTeam(TEAM_NONE);
 
@@ -208,6 +210,7 @@ void WorldSession::HandleMoveWorldportAckOpcode()
             if (!mEntry->IsBattleGround())
             {
                 // We're not in BG
+                player->RemoveBattleGroundQueueIdForInstance(player->GetBattleGroundId());
                 player->SetBattleGroundId(0, BATTLEGROUND_TYPE_NONE);
                 // reset destination bg team
                 player->SetBGTeam(TEAM_NONE);
