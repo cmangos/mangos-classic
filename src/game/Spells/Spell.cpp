@@ -6208,19 +6208,19 @@ bool Spell::CheckSpellCancelsConfuse(uint32& param1) const
     return CheckSpellCancelsAuraEffect(SPELL_AURA_MOD_CONFUSE, param1);
 }
 
-std::pair<float, float> Spell::GetMinMaxRange(bool strict)
+std::pair<float, float> Spell::GetMinMaxRange(SpellEntry const* spellInfo, WorldObject* trueCaster, SpellCastTargets const& targets, bool strict)
 {
     float minRange = 0.0f, maxRange = 0.0f, rangeMod = 0.0f;
 
-    if (strict && IsNextMeleeSwingSpell(m_spellInfo))
+    if (strict && IsNextMeleeSwingSpell(spellInfo))
         return { 0.0f, 100.0f };
 
-    Unit* caster = dynamic_cast<Unit*>(m_trueCaster); // preparation for GO casting
+    Unit* caster = dynamic_cast<Unit*>(trueCaster); // preparation for GO casting
 
-    SpellRangeEntry const* spellRange = sSpellRangeStore.LookupEntry(m_spellInfo->rangeIndex);
+    SpellRangeEntry const* spellRange = sSpellRangeStore.LookupEntry(spellInfo->rangeIndex);
     if (spellRange)
     {
-        Unit* target = m_targets.getUnitTarget();
+        Unit* target = targets.getUnitTarget();
         if (spellRange->Flags & SPELL_RANGE_FLAG_MELEE)
         {
             if (caster)
@@ -6238,9 +6238,9 @@ std::pair<float, float> Spell::GetMinMaxRange(bool strict)
             minRange = GetSpellMinRange(spellRange) + meleeRange;
             maxRange = GetSpellMaxRange(spellRange);
 
-            if (target || m_targets.getCorpseTarget())
+            if (target || targets.getCorpseTarget())
             {
-                rangeMod = m_trueCaster->GetCombatReach() + (target ? target->GetCombatReach() : m_trueCaster->GetCombatReach());
+                rangeMod = trueCaster->GetCombatReach() + (target ? target->GetCombatReach() : trueCaster->GetCombatReach());
 
                 if (minRange > 0.0f && !(spellRange->Flags & SPELL_RANGE_FLAG_RANGED))
                     minRange += rangeMod;
@@ -6254,12 +6254,12 @@ std::pair<float, float> Spell::GetMinMaxRange(bool strict)
 
     if (caster)
     {
-        if (m_spellInfo->HasAttribute(SPELL_ATTR_USES_RANGED_SLOT) && caster->GetTypeId() == TYPEID_PLAYER)
+        if (spellInfo->HasAttribute(SPELL_ATTR_USES_RANGED_SLOT) && caster->GetTypeId() == TYPEID_PLAYER)
             if (Item* ranged = static_cast<Player*>(caster)->GetWeaponForAttack(RANGED_ATTACK))
                 maxRange *= ranged->GetProto()->RangedModRange * 0.01f;
 
         if (Player* modOwner = caster->GetSpellModOwner())
-            modOwner->ApplySpellMod(m_spellInfo->Id, SPELLMOD_RANGE, maxRange);
+            modOwner->ApplySpellMod(spellInfo->Id, SPELLMOD_RANGE, maxRange);
     }
 
     maxRange += rangeMod;
@@ -6276,7 +6276,7 @@ SpellCastResult Spell::CheckRange(bool strict)
     WorldObject* target = m_targets.getUnitTarget();
 
     float minRange, maxRange;
-    std::tie(minRange, maxRange) = GetMinMaxRange(strict);
+    std::tie(minRange, maxRange) = GetMinMaxRange(m_spellInfo, m_trueCaster, m_targets, strict);
 
     // non strict spell tolerance
     if (SpellRangeEntry const* spellRange = sSpellRangeStore.LookupEntry(m_spellInfo->rangeIndex))
@@ -6327,6 +6327,23 @@ SpellCastResult Spell::CheckRange(bool strict)
     }
 
     m_maxRange = maxRange; // need to save max range for some calculations
+
+    return SPELL_CAST_OK;
+}
+
+SpellCastResult Spell::CheckTargetRange(SpellEntry const* spellInfo, Unit* caster, Unit* target)
+{
+    SpellCastTargets targets;
+    targets.setUnitTarget(target);
+
+    float minRange, maxRange;
+    std::tie(minRange, maxRange) = GetMinMaxRange(spellInfo, caster, targets, false);
+
+    float dist = caster->GetDistance(target, true, DIST_CALC_NONE);
+    if (dist > maxRange * maxRange)
+        return SPELL_FAILED_OUT_OF_RANGE;
+    if (minRange && dist < minRange * minRange)
+        return SPELL_FAILED_TOO_CLOSE;
 
     return SPELL_CAST_OK;
 }

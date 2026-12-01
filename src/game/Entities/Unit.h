@@ -924,14 +924,10 @@ class CharmInfo
         float GetStayPosO() const { return m_stayPosO; }
 
         uint32 GetSpellOpener() const { return m_opener; }
-        uint32 GetSpellOpenerMinRange() const { return m_openerMinRange; }
-        uint32 GetSpellOpenerMaxRange() const { return m_openerMaxRange; }
 
-        void SetSpellOpener(uint32 spellId = 0, uint32 minRange = 0, uint32 maxRange = 0)
+        void SetSpellOpener(uint32 spellId = 0)
         {
             m_opener = spellId;
-            m_openerMinRange = minRange;
-            m_openerMaxRange = maxRange;
         }
 
         UnitAI* GetAI() const { return m_ai; }
@@ -955,8 +951,6 @@ class CharmInfo
         uint32              m_petnumber;
         uint32              m_petLastAttackCommandTime;
         uint32              m_opener;
-        uint32              m_openerMinRange;
-        uint32              m_openerMaxRange;
         uint32              m_unitFieldFlags;
         uint8               m_unitFieldBytes2_1;
         bool                m_retreating;

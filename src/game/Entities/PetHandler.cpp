@@ -347,8 +347,6 @@ void WorldSession::HandlePetAction(WorldPacket& recv_data)
             if (!petUnit->hasUnitState(UNIT_STAT_POSSESSED))
                 flags |= TRIGGERED_PET_CAST;
 
-            const SpellRangeEntry* sRange = sSpellRangeStore.LookupEntry(spellInfo->rangeIndex);
-
             if (!IsSpellRequireTarget(spellInfo))
                 unit_target = nullptr;
             else if (!unit_target && IsSpellAimedAtEnemy(spellInfo))
@@ -357,9 +355,9 @@ void WorldSession::HandlePetAction(WorldPacket& recv_data)
                 return;
             }
 
-            if (unit_target && !(petUnit->IsWithinDistInMap(unit_target, sRange->maxRange) && petUnit->IsWithinLOSInMap(unit_target, true)) && petUnit->CanAttackNow(unit_target))
+            if (unit_target && (Spell::CheckTargetRange(spellInfo, petUnit, unit_target) == SPELL_FAILED_OUT_OF_RANGE || !petUnit->IsWithinLOSInMap(unit_target, true)) && petUnit->CanAttackNow(unit_target))
             {
-                charmInfo->SetSpellOpener(spellid, sRange->minRange, sRange->maxRange);
+                charmInfo->SetSpellOpener(spellid);
 
                 petUnit->AttackStop();
 
