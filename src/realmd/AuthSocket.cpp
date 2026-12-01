@@ -419,6 +419,7 @@ bool AuthSocket::_HandleLogonChallenge()
             self->_safelocale = self->m_locale;
             LoginDatabase.escape_string(self->_safelocale);
             LoginDatabase.escape_string(self->m_os);
+            LoginDatabase.escape_string(self->m_platform);
 
             *pkt << uint8(CMD_AUTH_LOGON_CHALLENGE);
             *pkt << uint8(0x00);
