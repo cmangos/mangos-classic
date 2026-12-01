@@ -20119,8 +20119,9 @@ void Player::ResummonPetTemporaryUnSummonedIfAny()
     if (IsPetNeedBeTemporaryUnsummoned(nullptr))
         return;
 
-    // a pet put away while its owner controls another unit waits for the end of the control
-    if (!IsSelfMover())
+    // a pet put away while its owner controls or charms another unit waits for the end of that control, as no pet can be
+    // summoned while a charm is held
+    if (!IsSelfMover() || HasCharm())
         return;
 
     if (GetPetGuid())
