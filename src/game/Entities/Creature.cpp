@@ -1957,6 +1957,10 @@ void Creature::SetDeathState(DeathState s)
 
         Unit::SetDeathState(ALIVE);
 
+        // Cleared before ResetEntry, which sets the faction and unit flags of the spawn
+        if (GetTemporaryFactionFlags() & TEMPFACTION_RESTORE_RESPAWN)
+            ClearTemporaryFaction();
+
         SetWalk(true, true);
         ResetEntry(true);
 
@@ -1968,19 +1972,18 @@ void Creature::SetDeathState(DeathState s)
             SetLootRecipient(GetCreator());
         else
             SetLootRecipient(nullptr);
-        if (GetTemporaryFactionFlags() & TEMPFACTION_RESTORE_RESPAWN)
-            ClearTemporaryFaction();
 
         SetMeleeDamageSchool(SpellSchools(GetCreatureInfo()->DamageSchool));
 
         // Dynamic flags may be adjusted by spells. Clear them
         // first and let spell from *addon apply where needed.
         SetUInt32Value(UNIT_DYNAMIC_FLAGS, UNIT_DYNFLAG_NONE);
+        uint32 npcFlags = GetUInt32Value(UNIT_NPC_FLAGS);   // spawn data or template flags, set by ResetEntry
         LoadCreatureAddon(true);
 
         // Flags after LoadCreatureAddon. Any spell in *addon
         // will not be able to adjust these.
-        SetUInt32Value(UNIT_NPC_FLAGS, GetCreatureInfo()->NpcFlags);
+        SetUInt32Value(UNIT_NPC_FLAGS, npcFlags);
         RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_SKINNABLE);
 
         i_motionMaster.Initialize();
