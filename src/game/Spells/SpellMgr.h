@@ -1516,6 +1516,9 @@ inline uint32 GetDispellMask(DispelType dispel)
     // If dispell all
     if (dispel == DISPEL_ALL)
         return DISPEL_ALL_MASK;
+    // a few spells have -1 as dispel type: no aura has it
+    if (uint32(dispel) >= 32)
+        return 0;
     return (1 << dispel);
 }
 
