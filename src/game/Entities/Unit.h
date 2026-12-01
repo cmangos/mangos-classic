@@ -2278,6 +2278,8 @@ class Unit : public WorldObject
         bool IsStopped() const { return !(hasUnitState(UNIT_STAT_MOVING)); }
         void StopMoving(bool forceSendStop = false);
         void InterruptMoving(bool forceSendStop = false);
+        // The client that moved the unit has stopped it on its side: its moves, turns and fall end, a server spline keeps its move
+        void ApplyClientStop();
 
         ///----------Various crowd control methods-----------------
         inline bool IsCrowdControlled() const { return HasFlag(UNIT_FIELD_FLAGS, (UNIT_FLAG_CONFUSED | UNIT_FLAG_FLEEING | UNIT_FLAG_STUNNED)); }

@@ -9975,6 +9975,16 @@ void Unit::InterruptMoving(bool forceSendStop /*=false*/)
     StopMoving(forceSendStop || isMoving);
 }
 
+void Unit::ApplyClientStop()
+{
+    uint32 stoppedFlags = MOVEFLAG_MASK_XY | MOVEFLAG_TURN_LEFT | MOVEFLAG_TURN_RIGHT | MOVEFLAG_PITCH_UP | MOVEFLAG_PITCH_DOWN |
+        MOVEFLAG_JUMPING | MOVEFLAG_FALLINGFAR;
+    if (!movespline->Finalized())
+        stoppedFlags &= ~uint32(MOVEFLAG_FORWARD);
+
+    m_movementInfo.RemoveMovementFlag(MovementFlags(stoppedFlags));
+}
+
 bool Unit::SetConfused(bool apply, ObjectGuid casterGuid, uint32 spellID)
 {
     if (apply != HasFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_CONFUSED))
@@ -11643,6 +11653,8 @@ void Unit::Uncharm(Unit* charmed, uint32 spellId)
     {
         charmed->clearUnitState(UNIT_STAT_POSSESSED);
         charmed->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_POSSESSED);
+        // The client of the possessor stops the unit without telling anyone
+        charmed->ApplyClientStop();
     }
     charmed->SetCharmerGuid(ObjectGuid());
     if (advertised)
@@ -11672,6 +11684,11 @@ void Unit::Uncharm(Unit* charmed, uint32 spellId)
             Unit* source = (fears.empty() ? nullptr : fears.back()->GetCaster());
             charmed->GetMotionMaster()->MoveFleeing(source ? source : this);
         }
+    }
+    else if (possess && charmed->movespline->Finalized())
+    {
+        // The other clients still see the last moves of the possessor: stop the unit for everyone
+        charmed->StopMoving(true);
     }
 
     const Position charmStartPosition = charmed->GetCharmInfo()->GetCharmStartPosition();
