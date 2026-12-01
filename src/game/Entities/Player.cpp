@@ -2093,10 +2093,8 @@ bool Player::TeleportTo(uint32 mapid, float x, float y, float z, float orientati
             // remove player from battleground on far teleport (when changing maps)
             if (BattleGround const* bg = GetBattleGround())
             {
-                // Note: at battleground join battleground id set before teleport
-                // and we already will found "current" battleground
-                // just need check that this is targeted map or leave
-                if (bg->GetMapId() != mapid)
+                // Note: a player accepting another battleground already has the id of the new one and has left this one
+                if (bg->GetInstanceId() == GetBattleGroundId() && bg->GetMapId() != mapid)
                     LeaveBattleground(false);               // don't teleport to entry point
             }
 
