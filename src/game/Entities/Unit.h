@@ -2449,6 +2449,7 @@ class Unit : public WorldObject
         uint32 ShouldPerformObjectUpdate(uint32 const diff) override;
 
         void UpdateSplinePosition(bool relocateOnly = false);
+        void EndSplineDoneByClient(uint32 splineId);
         void SendFlightSplineSyncIfNeeded();
 
         virtual bool CanCallForAssistance() const { return true; }
