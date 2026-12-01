@@ -11436,7 +11436,11 @@ bool Unit::TakeCharmOf(Unit* charmed, uint32 spellId, bool advertised /*= true*/
 
     // Update charmed's client control status before altering flags
     if (const Player* controllingClientPlayer = charmed->GetClientControlling())
+    {
         controllingClientPlayer->UpdateClientControl(charmed, false);
+        // The client stops the unit without telling the other clients: stop it for everyone
+        charmed->StopMoving(true);
+    }
 
     // stop attacking
     charmed->AttackStop(true, true);
