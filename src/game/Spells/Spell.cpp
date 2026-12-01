@@ -5052,37 +5052,16 @@ SpellCastResult Spell::CheckCast(bool strict)
                 }
             }
 
-            // Classic only (seems to be handled client side tbc and later (not verified)) - Only check effect 0
-            // Spells such as Abolish Poison have dispel on effect 1 but should be castable even if target not poisoned
-            // shield slam has dispel on effect 0 which should be castable even if nothing to dispel
-            if (m_spellInfo->Effect[0] == SPELL_EFFECT_DISPEL
-                && m_spellInfo->Effect[1] == SPELL_EFFECT_NONE
-                && m_spellInfo->Effect[2] == SPELL_EFFECT_NONE)
+            // A spell made only of dispels fails when they would remove no aura from the units they hit (the rule of
+            // EffectDispel: a friend's magic buffs and an enemy's magic debuffs do not count). Not checked: area dispels,
+            // whose unit target, if any, is not the set of units they hit, and gameobject casts, which have no unit caster
+            if (m_caster && IsDispelOnlySpell(m_spellInfo) && !IsAreaOfEffectSpell(m_spellInfo) && !HasAuraToDispel(target))
             {
-                bool dispelTarget = false;
-                // EffectMiscValue is a DispelType; DISPEL_ALL covers several types, so test the mask as Spell::EffectDispel does
-                uint32 checkMask = GetDispellMask(DispelType(m_spellInfo->EffectMiscValue[0]));
-                SpellEntry const* spell = nullptr;
-
-                Unit::SpellAuraHolderMap& Auras = target->GetSpellAuraHolderMap();
-                for (Unit::SpellAuraHolderMap::iterator iter = Auras.begin(); iter != Auras.end(); ++iter)
-                {
-                    spell = iter->second->GetSpellProto();
-                    if (((1 << spell->Dispel) & checkMask) != 0)
-                    {
-                        dispelTarget = true;
-                        break;
-                    }
-                }
-
-                if (!dispelTarget)
-                {
-                    // Don't report triggered spells
-                    if (m_triggeredByAuraSpell || m_IsTriggeredSpell)
-                        return SPELL_FAILED_DONT_REPORT;
-                    else
-                        return SPELL_FAILED_NOTHING_TO_DISPEL;
-                }
+                // Don't report triggered spells
+                if (m_triggeredByAuraSpell || m_IsTriggeredSpell)
+                    return SPELL_FAILED_DONT_REPORT;
+                else
+                    return SPELL_FAILED_NOTHING_TO_DISPEL;
             }
 
             if (m_spellInfo->MaxTargetLevel && target->GetLevel() > m_spellInfo->MaxTargetLevel)
@@ -6058,6 +6037,23 @@ SpellCastResult Spell::CheckCast(bool strict)
 
     // all ok
     return OnCheckCast(strict);
+}
+
+bool Spell::HasAuraToDispel(Unit const* target) const
+{
+    for (uint32 i = 0; i < MAX_EFFECT_INDEX; ++i)
+    {
+        if (m_spellInfo->Effect[i] != SPELL_EFFECT_DISPEL)
+            continue;
+
+        // an effect on the caster hits the caster, whatever the unit target of the cast
+        Unit const* effectTarget = m_spellInfo->EffectImplicitTargetA[i] == TARGET_UNIT_CASTER ? m_caster : target;
+        uint32 dispelMask = GetDispellMask(DispelType(m_spellInfo->EffectMiscValue[i]));
+        for (auto const& holderPair : effectTarget->GetSpellAuraHolderMap())
+            if (holderPair.second->IsDispellableByMask(dispelMask, m_caster, m_spellInfo))
+                return true;
+    }
+    return false;
 }
 
 SpellCastResult Spell::CheckCasterAuras(uint32& param1) const
