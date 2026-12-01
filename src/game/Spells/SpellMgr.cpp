@@ -740,6 +740,66 @@ void SpellMgr::LoadSpellProcEvents()
 
     rankHelper.FillHigherRanks();
 
+    for (uint32 i = 1; i < sSpellTemplate.GetMaxEntry(); ++i)
+    {
+        if (SpellEntry const* spellInfo = sSpellTemplate.LookupEntry<SpellEntry>(i))
+        {
+            SpellProcEventEntry const* spellProc = GetSpellProcEvent(spellInfo->Id);
+            if (spellProc)
+            {
+                if (spellProc->procFlags != 0 && spellInfo->procFlags != spellProc->procFlags)
+                    sLog.outErrorDb("UPDATE spell_template SET procFlags=%u WHERE Id =%u;", spellProc->procFlags, spellInfo->Id);
+            }
+        }
+    }
+
+    for (uint32 i = 1; i < sSpellTemplate.GetMaxEntry(); ++i)
+    {
+        if (SpellEntry const* spellInfo = sSpellTemplate.LookupEntry<SpellEntry>(i))
+        {
+            SpellProcEventEntry const* spellProc = GetSpellProcEvent(spellInfo->Id);
+            if (spellProc)
+            {
+                for (int i = 0; i < MAX_EFFECT_INDEX; ++i)
+                {
+                    if (spellInfo->Effect[i] != SPELL_EFFECT_APPLY_AURA && spellInfo->Effect[i] != SPELL_EFFECT_APPLY_AREA_AURA_PARTY)
+                        continue;
+
+                    switch (spellInfo->EffectApplyAuraName[i])
+                    {
+                        case SPELL_AURA_DUMMY:
+                        case SPELL_AURA_MOD_DAMAGE_DONE:
+                        case SPELL_AURA_PROC_TRIGGER_SPELL:
+                        case SPELL_AURA_CHANNEL_DEATH_ITEM:
+                        case SPELL_AURA_ADD_FLAT_MODIFIER:
+                        case SPELL_AURA_ADD_PCT_MODIFIER:
+                        case SPELL_AURA_ADD_TARGET_TRIGGER:
+                        case SPELL_AURA_OVERRIDE_CLASS_SCRIPTS:
+                            break;
+                        default:
+                            continue;
+                    }
+
+                    if (spellProc->spellFamilyMask[i].Flags != 0 && spellInfo->EffectItemType[i] != spellProc->spellFamilyMask[i].Flags)
+                    {
+                        switch (i)
+                        {
+                            case 0:
+                                sLog.outErrorDb("UPDATE spell_template SET EffectItemType1=%llu WHERE Id =%u;", spellProc->spellFamilyMask[0].Flags, spellInfo->Id);
+                                break;
+                            case 1:
+                                sLog.outErrorDb("UPDATE spell_template SET EffectItemType1=%llu WHERE Id =%u;", spellProc->spellFamilyMask[1].Flags, spellInfo->Id);
+                                break;
+                            case 2:
+                                sLog.outErrorDb("UPDATE spell_template SET EffectItemType1=%llu WHERE Id =%u;", spellProc->spellFamilyMask[2].Flags, spellInfo->Id);
+                                break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     sLog.outString(">> Loaded %u extra spell proc event conditions +%u custom proc (inc. +%u custom ranks)",  rankHelper.worker.count, rankHelper.worker.customProc, rankHelper.customRank);
     sLog.outString();
 }
@@ -2876,7 +2936,27 @@ void SpellArea::ApplyOrRemoveSpellIfCan(Player* player, uint32 newZone, uint32 n
 struct DoSpellAffectMasks
 {
     DoSpellAffectMasks(SpellAffectMap& _spellAffectMap, uint8& _effectId, uint64& _spellAffectMask) : spellAffectMap(_spellAffectMap), effectId(_effectId), spellAffectMask(_spellAffectMask) {}
-    void operator()(uint32 spell_id) { spellAffectMap.insert(SpellAffectMap::value_type((spell_id << 8) + effectId, spellAffectMask)); }
+    void operator()(uint32 spell_id)
+    {
+        spellAffectMap.insert(SpellAffectMap::value_type((spell_id << 8) + effectId, spellAffectMask));
+
+        SpellEntry const* spellInfo = sSpellTemplate.LookupEntry<SpellEntry>(spell_id);
+        if (spellInfo && spellInfo->EffectItemType[effectId] != spellAffectMask)
+        {
+            switch (effectId)
+            {
+                case 0:
+                    sLog.outErrorDb("UPDATE spell_template SET EffectItemType1=%llu WHERE Id =%u;", spellAffectMask, spell_id);
+                    break;
+                case 1:
+                    sLog.outErrorDb("UPDATE spell_template SET EffectItemType2=%llu WHERE Id =%u;", spellAffectMask, spell_id);
+                    break;
+                case 2:
+                    sLog.outErrorDb("UPDATE spell_template SET EffectItemType3=%llu WHERE Id =%u;", spellAffectMask, spell_id);
+                    break;
+            }
+        }
+    }
 
     SpellAffectMap& spellAffectMap;
     uint8& effectId;
@@ -2961,6 +3041,22 @@ void SpellMgr::LoadSpellAffects()
         }
 
         mSpellAffectMap.insert(SpellAffectMap::value_type((entry << 8) + effectId, spellAffectMask));
+
+        if (spellInfo->EffectItemType[effectId] != spellAffectMask)
+        {
+            switch (effectId)
+            {
+                case 0:
+                    sLog.outErrorDb("UPDATE spell_template SET EffectItemType1=%llu WHERE Id =%u;", spellAffectMask, spellInfo->Id);
+                    break;
+                case 1:
+                    sLog.outErrorDb("UPDATE spell_template SET EffectItemType2=%llu WHERE Id =%u;", spellAffectMask, spellInfo->Id);
+                    break;
+                case 2:
+                    sLog.outErrorDb("UPDATE spell_template SET EffectItemType3=%llu WHERE Id =%u;", spellAffectMask, spellInfo->Id);
+                    break;
+            }
+        }
 
         DoSpellAffectMasks worker(mSpellAffectMap, effectId, spellAffectMask);
         doForHighRanks(entry, worker);
