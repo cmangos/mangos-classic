@@ -310,8 +310,10 @@ void GMTicketMgr::Save(const GMSurveyResult* survey)
 
     if (survey->HasComment())
     {
+        std::string comment = survey->GetComment();
+        CharacterDatabase.escape_string(comment);
         columns += ", comment";
-        values += ", '" + survey->GetComment() + "'";
+        values += ", '" + comment + "'";
     }
 
     CharacterDatabase.PExecute("DELETE FROM gm_surveys WHERE ticketid=%u", survey->GetTicketId());
