@@ -811,6 +811,8 @@ void MapPersistentStateManager::PackInstances() const
     // else the instance renumbered onto one of these ids would take them
     CharacterDatabase.BeginTransaction();
     _DelInvalidInstanceReferences();
+    // the instances entered by an account are renumbered too; the deleted ones are dropped, as their ids go to other instances
+    CharacterDatabase.Execute("DELETE FROM account_instances_entered WHERE InstanceId NOT IN (SELECT id FROM instance)");
     CharacterDatabase.CommitTransaction();
 
     auto queryResult = CharacterDatabase.Query("SELECT id FROM instance");
@@ -845,6 +847,7 @@ void MapPersistentStateManager::PackInstances() const
             CharacterDatabase.PExecute("UPDATE character_instance SET instance = '%u' WHERE instance = '%u'", InstanceNumber, i);
             CharacterDatabase.PExecute("UPDATE instance SET id = '%u' WHERE id = '%u'", InstanceNumber, i);
             CharacterDatabase.PExecute("UPDATE group_instance SET instance = '%u' WHERE instance = '%u'", InstanceNumber, i);
+            CharacterDatabase.PExecute("UPDATE account_instances_entered SET InstanceId = '%u' WHERE InstanceId = '%u'", InstanceNumber, i);
             // execute transaction synchronously
             CharacterDatabase.CommitTransaction();
         }
