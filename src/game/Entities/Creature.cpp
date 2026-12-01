@@ -1618,6 +1618,13 @@ void Creature::TriggerDelayedPetSpells()
     if (!player)
         return;
 
+    // a unit released before this first update has no controls to give
+    if (!HasCharmer(player->GetObjectGuid()))
+    {
+        m_delayedPetSpells = false;
+        return;
+    }
+
     player->SetCharm(this);                                    // save guid of charmed creature
     player->UpdateClientControl(this, true, true);             // transfer client control to the creature after altering flags
     player->PossessSpellInitialize();                          // TODO: Meant to be after update object with the uf flag

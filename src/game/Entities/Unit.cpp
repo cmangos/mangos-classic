@@ -11802,8 +11802,9 @@ void Unit::Uncharm(Unit* charmed, uint32 spellId)
 
     if (player)
     {
-        // Player pet can be re-summoned here
-        if (advertised)
+        // the pet and the pet bar given up for a possession or an advertised charm come back at its end, unless another
+        // advertised charm holds their place
+        if ((advertised || possess) && !HasCharm())
         {
             player->ResummonPetTemporaryUnSummonedIfAny();
 
