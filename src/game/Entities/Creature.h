@@ -612,6 +612,7 @@ class Creature : public Unit
         void SelectLevel(uint32 forcedLevel = USE_DEFAULT_DATABASE_LEVEL);
         void LoadEquipment(uint32 equip_entry, bool force = false);
 
+        CreatureData const* GetCreatureData() const;        // data of the `creature` table, nullptr if not listed there
         bool HasStaticDBSpawnData() const;                  // listed in `creature` table and have fixed in DB guid
 
         char const* GetSubName() const { return GetCreatureInfo()->SubName; }
@@ -951,6 +952,7 @@ class Creature : public Unit
     protected:
         bool CreateFromProto(uint32 dbGuid, uint32 guidlow, CreatureInfo const* cinfo, const CreatureData* data = nullptr, GameEventCreatureData const* eventData = nullptr);
         bool InitEntry(uint32 Entry, const CreatureData* data = nullptr, GameEventCreatureData const* eventData = nullptr);
+        void StartSpawnRelayScript(CreatureData const* data);
 
         uint32 GetCreatureConditionalSpawnEntry(uint32 guidlow, Map* map) const;
 

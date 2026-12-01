@@ -641,13 +641,12 @@ bool Creature::UpdateEntry(uint32 Entry, const CreatureData* data /*=nullptr*/, 
 
 void Creature::ResetEntry(bool respawn)
 {
-    bool isPet = GetObjectGuid().GetHigh() == HIGHGUID_PET;
-    CreatureData const* data = isPet ? nullptr : sObjectMgr.GetCreatureData(GetDbGuid());
-    GameEventCreatureData const* eventData = isPet ? nullptr : sGameEventMgr.GetCreatureUpdateDataForActiveEvent(GetDbGuid());
+    CreatureData const* data = GetCreatureData();
+    GameEventCreatureData const* eventData = data ? sGameEventMgr.GetCreatureUpdateDataForActiveEvent(GetDbGuid()) : nullptr;
 
     if (respawn)
     {
-        uint32 newEntry = isPet ? 0 : sObjectMgr.GetRandomCreatureEntry(GetDbGuid());
+        uint32 newEntry = data ? sObjectMgr.GetRandomCreatureEntry(GetDbGuid()) : 0;
         if (newEntry)
         {
             UpdateEntry(newEntry, data, eventData, false);
@@ -655,12 +654,16 @@ void Creature::ResetEntry(bool respawn)
         }
         else
             UpdateEntry(m_originalEntry, data, eventData, false);
-
-        if (data && data->spawnTemplate->relayId)
-            GetMap()->ScriptsStart(SCRIPT_TYPE_RELAY, data->spawnTemplate->relayId, this, nullptr);
     }
     else
         UpdateEntry(m_originalEntry, data, eventData, false);
+}
+
+void Creature::StartSpawnRelayScript(CreatureData const* data)
+{
+    // a creature respawning in place keeps its scheduled scripts: a relay still running is not started twice
+    if (data && data->spawnTemplate->relayId)
+        GetMap()->ScriptsStart(SCRIPT_TYPE_RELAY, data->spawnTemplate->relayId, this, nullptr, Map::SCRIPT_EXEC_PARAM_UNIQUE_BY_SOURCE);
 }
 
 uint32 Creature::ChooseDisplayId(const CreatureInfo* cinfo, const CreatureData* data /*= nullptr*/, GameEventCreatureData const* eventData /*=nullptr*/)
@@ -757,6 +760,10 @@ void Creature::Update(const uint32 diff)
                 if (GetObjectGuid().GetHigh() != HIGHGUID_PET)
                     if (uint16 poolid = sPoolMgr.IsPartOfAPool<Creature>(GetDbGuid()))
                         sPoolMgr.UpdatePool<Creature>(*GetMap()->GetPersistentState(), poolid, GetDbGuid());
+
+                // not when the pool has just replaced it by another of its creatures
+                if (!GetMap()->IsInRemoveList(this))
+                    StartSpawnRelayScript(GetCreatureData());
             }
             break;
         }
@@ -1784,8 +1791,7 @@ bool Creature::LoadFromDB(uint32 dbGuid, Map* map, uint32 newGuid, uint32 forced
 
     AIM_Initialize();
 
-    if (data && data->spawnTemplate->relayId)
-        GetMap()->ScriptsStart(SCRIPT_TYPE_RELAY, data->spawnTemplate->relayId, this, nullptr);
+    StartSpawnRelayScript(data);
 
     // Creature Linking, Initial load is handled like respawn
     if (m_isCreatureLinkingTrigger && IsAlive())
@@ -2797,11 +2803,16 @@ void Creature::FillGuidsListFromThreatList(GuidVector& guids, uint32 maxamount /
         guids.push_back((*itr)->getUnitGuid());
 }
 
+CreatureData const* Creature::GetCreatureData() const
+{
+    if (GetObjectGuid().GetHigh() == HIGHGUID_PET)          // pets have guidlow that is conflicting with normal guidlows
+        return nullptr;
+    return sObjectMgr.GetCreatureData(GetDbGuid());
+}
+
 bool Creature::HasStaticDBSpawnData() const
 {
-    if (GetObjectGuid().GetHigh() == HIGHGUID_PET)
-        return false;
-    return sObjectMgr.GetCreatureData(GetDbGuid()) != nullptr;
+    return GetCreatureData() != nullptr;
 }
 
 void Creature::SetVirtualItem(VirtualItemSlot slot, uint32 item_id)
