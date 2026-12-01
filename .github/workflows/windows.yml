@@ -13,7 +13,7 @@ env:
   REPO_DIR : ${{github.workspace}}
   BUILD_DIR: ${{github.workspace}}/bin/builddir
   BOOST_TOOLSET: "msvc"
-  BOOST_VERSION: "1.87.0"
+  BOOST_VERSION: "1.90.0"
   BOOST_PLATFORM_VERSION: "2022"
 
 jobs:

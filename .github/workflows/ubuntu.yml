@@ -11,8 +11,8 @@ env:
   BUILD_TYPE: Release
   REPO_DIR : ${{github.workspace}}
   BUILD_DIR: ${{github.workspace}}/bin/builddir
-  BOOST_VERSION: "1.87.0"
-  BOOST_PLATFORM_VERSION: "22.04"
+  BOOST_VERSION: "1.90.0"
+  BOOST_PLATFORM_VERSION: "24.04"
   SCCACHE_GHA_ENABLED: "true"
 
 jobs:
@@ -25,13 +25,13 @@ jobs:
       fail-fast: false
       matrix:
        include:
-          - os: ubuntu-22.04
+          - os: ubuntu-24.04
             COMPILER_CC: gcc-12
             COMPILER_PP: g++-12
             USE_PCH: ON
             EXTRA_BUILD: ""
 
-          - os: ubuntu-22.04
+          - os: ubuntu-24.04
             COMPILER_CC: clang
             COMPILER_PP: clang++
             USE_PCH: ON
