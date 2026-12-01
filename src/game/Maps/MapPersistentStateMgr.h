@@ -363,6 +363,7 @@ class MapPersistentStateManager : public MaNGOS::Singleton<MapPersistentStateMan
 
         void _ResetSave(PersistentStateMap& holder, PersistentStateMap::iterator& itr);
         void _DelHelper(DatabaseType& db, const char* fields, const char* table, const char* queryTail, ...) const;
+        void _DelInvalidInstanceReferences() const;
 
         // used during global instance resets
         bool lock_instLists;

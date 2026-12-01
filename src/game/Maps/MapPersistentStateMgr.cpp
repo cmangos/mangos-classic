@@ -761,6 +761,17 @@ void MapPersistentStateManager::_DelHelper(DatabaseType& db, const char* fields,
     }
 }
 
+void MapPersistentStateManager::_DelInvalidInstanceReferences() const
+{
+    // clean invalid instance references in other tables
+    _DelHelper(CharacterDatabase, "character_instance.guid, instance", "character_instance", "LEFT JOIN instance ON character_instance.instance = instance.id WHERE instance.id IS NULL");
+    _DelHelper(CharacterDatabase, "group_instance.leaderGuid, instance", "group_instance", "LEFT JOIN instance ON group_instance.instance = instance.id WHERE instance.id IS NULL");
+
+    // clean unused respawn data
+    CharacterDatabase.Execute("DELETE FROM creature_respawn WHERE instance <> 0 AND instance NOT IN (SELECT id FROM instance)");
+    CharacterDatabase.Execute("DELETE FROM gameobject_respawn WHERE instance <> 0 AND instance NOT IN (SELECT id FROM instance)");
+}
+
 void MapPersistentStateManager::CleanupInstances()
 {
     BarGoLink bar(2);
@@ -777,13 +788,7 @@ void MapPersistentStateManager::CleanupInstances()
     // clean instances that do not have any players or groups bound to them
     _DelHelper(CharacterDatabase, "id, map", "instance", "LEFT JOIN character_instance ON character_instance.instance = id LEFT JOIN group_instance ON group_instance.instance = id WHERE character_instance.instance IS NULL AND group_instance.instance IS NULL");
 
-    // clean invalid instance references in other tables
-    _DelHelper(CharacterDatabase, "character_instance.guid, instance", "character_instance", "LEFT JOIN instance ON character_instance.instance = instance.id WHERE instance.id IS NULL");
-    _DelHelper(CharacterDatabase, "group_instance.leaderGuid, instance", "group_instance", "LEFT JOIN instance ON group_instance.instance = instance.id WHERE instance.id IS NULL");
-
-    // clean unused respawn data
-    CharacterDatabase.Execute("DELETE FROM creature_respawn WHERE instance <> 0 AND instance NOT IN (SELECT id FROM instance)");
-    CharacterDatabase.Execute("DELETE FROM gameobject_respawn WHERE instance <> 0 AND instance NOT IN (SELECT id FROM instance)");
+    _DelInvalidInstanceReferences();
     // execute transaction directly
     CharacterDatabase.CommitTransaction();
 
@@ -802,8 +807,12 @@ void MapPersistentStateManager::PackInstances() const
     std::set<uint32> InstanceSet;
 
     // all valid ids are in the instance table
-    // any associations to ids not in this table are assumed to be
-    // cleaned already in CleanupInstances
+    // the binds and respawn times of ids not in this table are deleted first,
+    // else the instance renumbered onto one of these ids would take them
+    CharacterDatabase.BeginTransaction();
+    _DelInvalidInstanceReferences();
+    CharacterDatabase.CommitTransaction();
+
     auto queryResult = CharacterDatabase.Query("SELECT id FROM instance");
     if (queryResult)
     {
