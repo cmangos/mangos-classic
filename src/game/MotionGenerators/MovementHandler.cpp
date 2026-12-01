@@ -547,8 +547,13 @@ void WorldSession::HandleMoveNotActiveMoverOpcode(WorldPacket& recv_data)
         return;
     }
 
-    if (!_player->IsTaxiFlying())
-        _player->m_movementInfo = mi;
+    // The client has stopped its player without telling the other clients: its moves, turns and fall end, a server spline keeps its move
+    uint32 stoppedFlags = MOVEFLAG_MASK_XY | MOVEFLAG_TURN_LEFT | MOVEFLAG_TURN_RIGHT | MOVEFLAG_PITCH_UP | MOVEFLAG_PITCH_DOWN |
+        MOVEFLAG_JUMPING | MOVEFLAG_FALLINGFAR;
+    if (!_player->movespline->Finalized())
+        stoppedFlags &= ~uint32(MOVEFLAG_FORWARD);
+
+    _player->m_movementInfo.RemoveMovementFlag(MovementFlags(stoppedFlags));
 }
 
 void WorldSession::HandleMountSpecialAnimOpcode(WorldPacket& /*recvdata*/)
