@@ -4412,7 +4412,8 @@ void Player::ResurrectPlayer(float restore_percent, bool applySickness)
         RemoveAurasDueToSpell(20584);                       // speed bonuses
     RemoveAurasDueToSpell(8326);                            // SPELL_AURA_GHOST
 
-    SendMoveRoot(false);
+    if (!IsImmobilizedState())
+        SendMoveRoot(false);
 
     // set health/powers (0- will be set in caller)
     if (restore_percent > 0.0f)
