@@ -264,8 +264,8 @@ void MapManager::UnloadAll()
 
 void MapManager::InitMaxInstanceId()
 {
-    // ids are handed out from FIRST_INSTANCE_ID up, as PackInstances numbers the stored instances
-    i_MaxInstanceId = FIRST_INSTANCE_ID - 1;
+    // new ids start after the ids PackInstances gave to the stored instances, even the ones deleted since
+    i_MaxInstanceId = sMapPersistentStateMgr.GetFirstNewInstanceId() - 1;
 
     auto queryResult = CharacterDatabase.Query("SELECT MAX(id) FROM instance");
     if (queryResult)

@@ -344,7 +344,11 @@ class MapPersistentStateManager : public MaNGOS::Singleton<MapPersistentStateMan
 
     public:                                                 // DungeonPersistentState specific
         void CleanupInstances();
-        void PackInstances() const;
+        void PackInstances();
+
+        // the instances deleted after PackInstances leave references to their ids (scheduled resets, corpses,
+        // instances entered by accounts): new instance ids start after the ids it gave to the stored instances
+        uint32 GetFirstNewInstanceId() const { return m_firstNewInstanceId; }
 
         DungeonResetScheduler& GetScheduler() { return m_Scheduler; }
 
@@ -373,6 +377,9 @@ class MapPersistentStateManager : public MaNGOS::Singleton<MapPersistentStateMan
         PersistentStateMap m_instanceSaveByMapId;
 
         DungeonResetScheduler m_Scheduler;
+
+        // first id after the ids given by PackInstances
+        uint32 m_firstNewInstanceId;
 };
 
 template<typename Do>
