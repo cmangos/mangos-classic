@@ -856,9 +856,13 @@ void MapPersistentStateManager::PackInstances()
         bar.step();
     }
 
+    // a renumbering that fails leaves its instance on its old id, which can be InstanceNumber or above
     m_firstNewInstanceId = InstanceNumber;
+    queryResult = CharacterDatabase.Query("SELECT MAX(id) FROM instance");
+    if (queryResult)
+        m_firstNewInstanceId = std::max(m_firstNewInstanceId, queryResult->Fetch()[0].GetUInt32() + 1);
 
-    sLog.outString(">> Instance numbers remapped, next instance id is %u", InstanceNumber);
+    sLog.outString(">> Instance numbers remapped, next instance id is %u", m_firstNewInstanceId);
     sLog.outString();
 }
 

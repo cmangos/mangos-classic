@@ -378,7 +378,7 @@ class MapPersistentStateManager : public MaNGOS::Singleton<MapPersistentStateMan
 
         DungeonResetScheduler m_Scheduler;
 
-        // first id after the ids given by PackInstances
+        // first id after all the ids of the instance table once PackInstances is done
         uint32 m_firstNewInstanceId;
 };
 
