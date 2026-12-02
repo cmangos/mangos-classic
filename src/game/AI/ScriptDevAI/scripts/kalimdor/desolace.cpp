@@ -183,6 +183,22 @@ struct KodoKombobulator : public SpellScript
     }
 };
 
+// 18172 - Kodo Kombobulator
+struct KodoKombobulatorPlayerBuff : public AuraScript
+{
+    void OnApply(Aura* aura, bool apply) const override
+    {
+        // the Tamed Kodo gives no credit once its player loses this aura by death or expiration
+        // the gossip removes this aura when it gives the credit, and despawns the kodo itself
+        if (apply || (aura->GetRemoveMode() != AURA_REMOVE_BY_DEATH && aura->GetRemoveMode() != AURA_REMOVE_BY_EXPIRE))
+            return;
+
+        Unit* kodo = aura->GetCaster();
+        if (kodo && IsKodoTamedBy(kodo, aura->GetTarget()))
+            static_cast<Creature*>(kodo)->ForcedDespawn();
+    }
+};
+
 // 18269 - Kodo Kombobulator
 struct KodoKombobulatorDespawn : public SpellScript
 {
@@ -746,5 +762,6 @@ void AddSC_desolace()
     pNewScript->RegisterSelf();
 
     RegisterSpellScript<KodoKombobulator>("spell_kodo_kombobulator");
+    RegisterSpellScript<KodoKombobulatorPlayerBuff>("spell_kodo_kombobulator_player_buff");
     RegisterSpellScript<KodoKombobulatorDespawn>("spell_kodo_kombobulator_despawn");
 }
