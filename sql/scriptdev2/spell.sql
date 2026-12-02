@@ -76,6 +76,7 @@ INSERT INTO spell_scripts(Id, ScriptName) VALUES
 (17244,'spell_anastari_possess'),
 (17536,'spell_awaken_kerlonian'),
 (18153,'spell_kodo_kombobulator'),
+(18269,'spell_kodo_kombobulator_despawn'),
 (18969,'spell_taelan_death'),
 (19134,'spell_intimidating_shout'),
 (19636,'spell_fire_blossom'),

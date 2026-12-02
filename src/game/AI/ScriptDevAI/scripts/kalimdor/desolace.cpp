@@ -122,7 +122,8 @@ struct npc_aged_dying_ancient_kodoAI : public ScriptedAI
                 return;
             }
         }
-        else m_uiDespawnTimer -= diff;
+        else if (m_uiDespawnTimer)
+            m_uiDespawnTimer -= diff;
 
         if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
             return;
@@ -179,6 +180,18 @@ struct KodoKombobulator : public SpellScript
             target->GetMotionMaster()->MoveIdle();
 
         target->GetMotionMaster()->MoveFollow(caster, PET_FOLLOW_DIST, PET_FOLLOW_ANGLE, true);
+    }
+};
+
+// 18269 - Kodo Kombobulator
+struct KodoKombobulatorDespawn : public SpellScript
+{
+    void OnEffectExecute(Spell* spell, SpellEffectIndex /*effIdx*/) const override
+    {
+        // triggered by SPELL_KODO_KOMBO_DESPAWN_BUFF at the end of its duration
+        Unit* target = spell->GetUnitTarget();
+        if (target && target->IsCreature())
+            static_cast<Creature*>(target)->ForcedDespawn();
     }
 };
 
@@ -733,4 +746,5 @@ void AddSC_desolace()
     pNewScript->RegisterSelf();
 
     RegisterSpellScript<KodoKombobulator>("spell_kodo_kombobulator");
+    RegisterSpellScript<KodoKombobulatorDespawn>("spell_kodo_kombobulator_despawn");
 }
