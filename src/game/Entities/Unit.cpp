@@ -11259,7 +11259,7 @@ Unit* Unit::TakePossessOf(SpellEntry const* spellEntry, uint32 effIdx, float x, 
         player->UnsummonPetTemporaryIfAny();
 
         player->GetCamera().SetView(possessed);                         // modify camera view to the creature view
-        player->SetMover(possessed);                                    // set mover so now we know that creature is "moved" by this unit
+        // the player moves the creature once it is created at the client (Player::TakeControlAtCreation)
     }
 
     // init CharmInfo class that will hold charm data

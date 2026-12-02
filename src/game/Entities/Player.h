@@ -2593,6 +2593,8 @@ class Player : public Unit
         ClientObject* FindClientObject(ObjectGuid const& guid);
         void SeeAtClient(WorldObject* target, ClientObject* clientObject);
         void LoseAtClient(ObjectGuid const& guid, WorldObject* target, ClientObject* clientObject);
+        void TakeControlAtCreation(Unit* unit, UpdateData& data);
+        static WorldPacket BuildClientControlUpdate(Unit const* target, bool enabled);
 
         std::unordered_map<ObjectGuid, ClientObject> m_clientObjects;
         GuidVector m_pendingCreations;                      // may hold stale guids, checked against m_clientObjects
