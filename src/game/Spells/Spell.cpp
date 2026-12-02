@@ -5120,7 +5120,10 @@ SpellCastResult Spell::CheckCast(bool strict)
                         return SPELL_FAILED_BAD_TARGETS;
                     switch (data.filter)
                     {
-                        case TARGET_HARMFUL: if (!originalCaster->CanAttackSpell(target, m_spellInfo)) return SPELL_FAILED_BAD_TARGETS; break;
+                        case TARGET_HARMFUL:
+                            if (!originalCaster->CanAttackSpell(target, m_spellInfo))
+                                return target->IsAlive() || m_spellInfo->HasAttribute(SPELL_ATTR_EX2_ALLOW_DEAD_TARGET) ? SPELL_FAILED_BAD_TARGETS : SPELL_FAILED_TARGETS_DEAD;
+                            break;
                         case TARGET_HELPFUL: if (!originalCaster->CanAssistSpell(target, m_spellInfo)) return SPELL_FAILED_BAD_TARGETS; break;
                         case TARGET_PARTY:
                         case TARGET_GROUP: if (!m_trueCaster->CanAssistSpell(target, m_spellInfo) || !m_caster->IsInGroup(target, targetType == TARGET_UNIT_PARTY)) return SPELL_FAILED_BAD_TARGETS; break;
