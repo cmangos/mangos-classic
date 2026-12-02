@@ -268,25 +268,19 @@ std::vector<std::tuple<SpellEntry const*, Unit*, bool>> PetAI::PickSpellWithTarg
 {
     std::vector<std::tuple<SpellEntry const*, Unit*, bool>> nonblockingSpells;
     // Cast an opener spell, if stored
-    if (charmInfo->GetSpellOpener() != 0 && victim)
+    Spell* opener = charmInfo->GetSpellOpener();
+    if (opener && victim)
     {
-        SpellEntry const* spellInfo = sSpellTemplate.LookupEntry<SpellEntry>(charmInfo->GetSpellOpener());
-        if (!spellInfo)
-        {
-            charmInfo->SetSpellOpener();
-            return nonblockingSpells;
-        }
-
-        // Same range check as the spell itself
-        SpellCastResult rangeResult = Spell::CheckTargetRange(spellInfo, m_unit, victim);
+        SpellEntry const* spellInfo = opener->m_spellInfo;
+        SpellCastResult result = charmInfo->CheckOrderedSpell(opener, victim);
 
         // Clear the spell opener in case target is too close
-        if (rangeResult == SPELL_FAILED_TOO_CLOSE)
+        if (result == SPELL_FAILED_TOO_CLOSE)
             charmInfo->SetSpellOpener();
         // Use the spell opener if target is within the range and line of sight.
         // But do not drop the spell opener in case the condition is not met to give
         // opportunity to cast it when the victim gets visible or closer.
-        else if (rangeResult == SPELL_CAST_OK && m_unit->IsWithinLOSInMap(victim, true))
+        else if (result != SPELL_FAILED_OUT_OF_RANGE && result != SPELL_FAILED_LINE_OF_SIGHT)
         {
             // Clear spell opener
             charmInfo->SetSpellOpener();

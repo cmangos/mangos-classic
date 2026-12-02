@@ -9488,7 +9488,7 @@ CharmInfo* Unit::InitCharmInfo(Unit* charm)
 CharmInfo::CharmInfo(Unit* unit) :
     m_unit(unit), m_ai(nullptr), m_combatData(nullptr),
     m_CommandState(COMMAND_FOLLOW),
-    m_petnumber(0), m_petLastAttackCommandTime(0), m_opener(0),
+    m_petnumber(0), m_petLastAttackCommandTime(0),
     m_unitFieldFlags(0), m_unitFieldBytes2_1(0), m_retreating(false), m_stayPosSet(false),
     m_stayPosX(0), m_stayPosY(0), m_stayPosZ(0),
     m_stayPosO(0), m_walk(true), m_deleted(false)
@@ -9526,6 +9526,9 @@ void CharmInfo::SetCharmState(UnitAI* ai, bool withNewThreatList /*= true*/)
 
 void CharmInfo::ResetCharmState()
 {
+    // an order ends with the control that gave it
+    SetSpellOpener();
+
     // Restore specific pre-charm flags
     // Restore entire bytes2_1
     m_unit->SetByteValue(UNIT_FIELD_BYTES_2, UNIT_BYTES_2_OFFSET_MISC_FLAGS, m_unitFieldBytes2_1);
@@ -9765,6 +9768,27 @@ void CharmInfo::SetPetNumber(uint32 petnumber, bool statwindow)
         m_unit->SetUInt32Value(UNIT_FIELD_PETNUMBER, m_petnumber);
     else
         m_unit->SetUInt32Value(UNIT_FIELD_PETNUMBER, 0);
+}
+
+void CharmInfo::SetSpellOpener(Spell* opener /*= nullptr*/)
+{
+    m_opener.reset(opener);
+}
+
+SpellCastResult CharmInfo::CheckOrderedSpell(Spell* spell, Unit* target) const
+{
+    spell->m_targets.setUnitTarget(target);
+    SpellCastResult result = spell->CheckRange(true);
+    // a spell cast on the next melee swing goes off when the swing reaches the target
+    if (result == SPELL_CAST_OK && IsNextMeleeSwingSpell(spell->m_spellInfo) && !m_unit->CanReachWithMeleeAttack(target))
+        result = SPELL_FAILED_OUT_OF_RANGE;
+    // CheckCast tests cooldowns before range, and a unit on its way to the target may be on global cooldown
+    if (result == SPELL_CAST_OK)
+        result = spell->CheckCast(true);
+    // the spell keeps no pointer to another object after its checks
+    spell->m_targets = SpellCastTargets();
+    spell->SetEventTarget(nullptr);
+    return result;
 }
 
 void CharmInfo::SetCommandState(CommandStates st)

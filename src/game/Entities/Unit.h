@@ -923,12 +923,13 @@ class CharmInfo
         float GetStayPosZ() const { return m_stayPosZ; }
         float GetStayPosO() const { return m_stayPosO; }
 
-        uint32 GetSpellOpener() const { return m_opener; }
+        // The opener is the spell ordered on a target out of range or out of sight, owned by the unit until it reaches
+        // the target: it is only checked, never cast, and holds no target between two checks
+        Spell* GetSpellOpener() const { return m_opener.get(); }
 
-        void SetSpellOpener(uint32 spellId = 0)
-        {
-            m_opener = spellId;
-        }
+        void SetSpellOpener(Spell* opener = nullptr);
+        // Checks of a spell against a unit target without casting it: range first, all the others only within range
+        SpellCastResult CheckOrderedSpell(Spell* spell, Unit* target) const;
 
         UnitAI* GetAI() const { return m_ai; }
         CombatData* GetCombatData() const { return m_combatData; };
@@ -950,7 +951,7 @@ class CharmInfo
         CommandStates       m_CommandState;
         uint32              m_petnumber;
         uint32              m_petLastAttackCommandTime;
-        uint32              m_opener;
+        std::unique_ptr<Spell> m_opener;
         uint32              m_unitFieldFlags;
         uint8               m_unitFieldBytes2_1;
         bool                m_retreating;
