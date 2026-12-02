@@ -778,18 +778,43 @@ void BattleGround::EndBattleGround(Team winner)
         if (plr->HasAuraType(SPELL_AURA_SPIRIT_OF_REDEMPTION))
             plr->RemoveSpellsCausingAura(SPELL_AURA_MOD_SHAPESHIFT);
 
-        // A corpse is raised without a stop, a living player or a ghost is stopped for everyone below
-        const bool stopForEveryone = plr->IsAlive() || plr->HasAuraType(SPELL_AURA_GHOST);
+        // needed cause else in av some creatures will kill the players at the end
+        plr->CombatStopWithPets(true);
+
+        // a player killed in the update that ends the battleground becomes a corpse here, as at its next update
+        if (plr->GetDeathState() == JUST_DIED)
+            plr->KillPlayer();
+
+        BlockMovement(plr);
+
+        // The client stops its player without telling the other clients: a living player or a ghost is stopped for everyone,
+        // while a corpse stays where it lies. Every player is stunned like the creatures, before a corpse or a ghost is raised.
+        const bool isCorpse = !plr->IsAlive() && !plr->HasAuraType(SPELL_AURA_GHOST);
+        if (isCorpse)
+        {
+            // the death has already rooted the corpse: it only takes the stun
+            plr->addUnitState(UNIT_STAT_STUNNED);
+            plr->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_STUNNED);
+        }
+        else
+        {
+            plr->StopMoving(true);
+            if (plr->SetStunned(true))
+            {
+                // the new stun turns the player to its target, or keeps it facing its way
+                Unit* target = plr->GetMap()->GetUnit(plr->GetSelectionGuid());
+                plr->SetFacingTo(target && target != plr ? plr->GetAngle(target) : plr->GetOrientation());
+                plr->SetStandState(UNIT_STAND_STATE_STAND);
+            }
+        }
 
         if (!plr->IsAlive())
         {
             plr->ResurrectPlayer(1.0f);
             plr->SpawnCorpseBones();
-        }
-        else
-        {
-            // needed cause else in av some creatures will kill the players at the end
-            plr->CombatStop();
+            // a raised corpse stays stunned, a raised ghost is unrooted and leaves the stun
+            if (!isCorpse)
+                plr->SetStunned(false);
         }
 
         // this line is obsolete - team is set ALWAYS
@@ -826,13 +851,6 @@ void BattleGround::EndBattleGround(Team winner)
         }
         else
             RewardMark(plr, ITEM_LOSER_COUNT);
-
-        plr->CombatStopWithPets(true);
-
-        BlockMovement(plr);
-        // The client stops its player without telling the other clients: stop the player for everyone
-        if (stopForEveryone)
-            plr->StopMoving(true);
 
         sBattleGroundMgr.BuildPvpLogDataPacket(data, this);
         plr->GetSession()->SendPacket(data);

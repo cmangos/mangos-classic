@@ -2303,6 +2303,11 @@ void BattleGroundMap::Remove(Player* player, bool remove)
 {
     DETAIL_FILTER_LOG(LOG_FILTER_PLAYER_MOVES, "MAP: Removing player '%s' from bg '%u' of map '%s' before relocating to other map", player->GetName(), GetInstanceId(), GetMapName());
     Map::Remove(player, remove);
+
+    // The stun of the battleground end stays on the map: out of the world, it ends without a packet, and the client resets the
+    // movement of its player at the map change
+    if (!remove && !player->HasAuraType(SPELL_AURA_MOD_STUN))
+        player->SetStunned(false);
 }
 
 void BattleGroundMap::SetUnload()
