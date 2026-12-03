@@ -74,7 +74,11 @@ struct npc_aged_dying_ancient_kodoAI : public ScriptedAI
     void JustRespawned() override
     {
         ScriptedAI::JustRespawned();
+        if (!m_playerGuid)                                  // not tamed: keeps the active state of its spawn
+            return;
+
         m_playerGuid.Clear();                               // the respawned kodo is wild again
+        m_creature->SetActiveObjectState(false);
     }
 
     void MoveInLineOfSight(Unit* pWho) override
@@ -174,7 +178,11 @@ struct KodoKombobulator : public SpellScript
         target->CastSpell(nullptr, SPELL_KODO_KOMBO_DESPAWN_BUFF, TRIGGERED_NONE);
 
         if (auto* kodoAI = dynamic_cast<npc_aged_dying_ancient_kodoAI*>(target->AI()))
+        {
             kodoAI->m_playerGuid = caster->GetObjectGuid();
+            // an active creature is updated with no player near: the Tamed Kodo follows its player at any distance
+            target->SetActiveObjectState(true);
+        }
 
         if (target->GetMotionMaster()->GetCurrentMovementGeneratorType() == WAYPOINT_MOTION_TYPE)
             target->GetMotionMaster()->MoveIdle();
