@@ -701,7 +701,7 @@ void Creature::UpdateAttackPowerAndDamage(bool ranged)
         switch (getClass())
         {
             case CLASS_MAGE:
-                val2 = GetStat(STAT_STRENGTH);
+                val2 = GetStat(STAT_STRENGTH) - GetCreateStat(STAT_STRENGTH);
                 break;
             case CLASS_ROGUE:
                 val2 = (GetStat(STAT_STRENGTH) - GetCreateStat(STAT_STRENGTH)) + GetStat(STAT_AGILITY) - GetCreateStat(STAT_AGILITY);
