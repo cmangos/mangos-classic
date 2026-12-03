@@ -19,6 +19,35 @@
 #include "Spells/Scripts/SpellScript.h"
 #include "Spells/SpellMgr.h"
 
+// 11213 - Arcane Concentration
+struct ArcaneConcentration : public AuraScript
+{
+    bool OnCheckProc(Aura* aura, ProcExecutionData& procData) const override
+    {
+        // a hit that neither deals nor absorbs damage cannot roll: the roll of its cast is left to a later hit
+        Spell* spell = procData.spell;
+        if (!spell || (!procData.damage && !procData.absorb))
+            return true;
+
+        // a channel rolls once, and only when aimed at a unit: it deals no damage itself,
+        // so the first of its spells to land rolls for it and the others never roll
+        if (SpellEntry const* channelInfo = spell->GetTriggeredByAuraSpellInfo())
+        {
+            if (IsChanneledSpell(channelInfo))
+            {
+                Spell* channel = aura->GetTarget()->GetCurrentSpell(CURRENT_CHANNELED_SPELL);
+                if (!IsSpellRequireTarget(channelInfo) || !channel || channel->m_spellInfo != channelInfo || channel->IsAuraProcced(aura))
+                    return false;
+
+                channel->RegisterAuraProc(aura);
+            }
+        }
+
+        spell->RegisterAuraProc(aura); // one roll per cast, whatever the number of targets
+        return true;
+    }
+};
+
 // 11170 - Shatter
 struct ShatterMage : public AuraScript
 {
@@ -100,6 +129,7 @@ struct Blizzard : public AuraScript
 
 void LoadMageScripts()
 {
+    RegisterSpellScript<ArcaneConcentration>("spell_arcane_concentration");
     RegisterSpellScript<ShatterMage>("spell_shatter_mage");
     RegisterSpellScript<FireWardMage>("spell_fire_ward_mage");
     RegisterSpellScript<FrostWardMage>("spell_frost_ward_mage");
