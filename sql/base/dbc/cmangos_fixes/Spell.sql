@@ -383,6 +383,7 @@ UPDATE spell_template SET EffectBasePoints1=3599 WHERE Id IN(28891); -- Consecra
 UPDATE spell_template SET EffectBasePoints1=1799 WHERE Id IN(6650); -- Instant toxin
 UPDATE spell_template SET EffectBasePoints1=1800 WHERE Id IN(3594); -- Shadow oil (EffectBaseDice1 = 0)
 UPDATE spell_template SET EffectBasePoints1=600 WHERE Id IN('8087','8088','8089','8090','8532','9092'); -- fishing lures (EffectBaseDice1 = 0)
+UPDATE spell_template SET EffectBasePoints1=299 WHERE Id IN(8017,8018,8019,10399,16314,16315,16316,8024,8027,8030,16339,16341,16342,8033,8038,10456,16355,16356,8232,8235,10486,16362); -- shaman weapon imbues
 
 -- doesnt stack multiple times
 UPDATE spell_template SET AttributesEx=AttributesEx|0x00000800 WHERE Id IN(15971); -- Demoralizing Roar
