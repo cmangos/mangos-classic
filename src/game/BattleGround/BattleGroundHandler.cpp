@@ -440,13 +440,19 @@ void WorldSession::HandleBattlefieldPortOpcode(WorldPacket& recv_data)
         {
             case 1:                                         // port to battleground
             {
-                BattleGroundInQueueInfo* bgInQueue = queue->GetFreeSlotInstance(bgTypeId, queueInfo.isInvitedToBgInstanceGuid);
-                MANGOS_ASSERT(bgInQueue); // at this point must always exist
+                // look the instance up with the type it was invited to, not with the received one
+                BattleGroundInQueueInfo* bgInQueue = queue->GetFreeSlotInstance(queueInfo.invitedBgTypeId, queueInfo.isInvitedToBgInstanceGuid);
+                if (!bgInQueue)
+                {
+                    // the instance has left the free slot queue since the invitation, e.g. it has ended
+                    DEBUG_LOG("BattlegroundHandler: %s cannot enter instance %u, it is no longer in the free slot queue.", playerGuid.GetString().c_str(), queueInfo.isInvitedToBgInstanceGuid);
+                    return;
+                }
 
                 // remove battleground queue status from BGmgr
                 queueItem.RemovePlayer(*queue, playerGuid, false);
 
-                sWorld.GetMessager().AddMessage([playerGuid, invitedTo = queueInfo.isInvitedToBgInstanceGuid, bgTypeId, bgQueueTypeId, groupTeam = queueInfo.groupTeam, queueSlot, bgClientInstanceId = bgInQueue->GetClientInstanceId(), mapId = bgInQueue->GetMapId()](World* /*world*/)
+                sWorld.GetMessager().AddMessage([playerGuid, invitedTo = queueInfo.isInvitedToBgInstanceGuid, bgTypeId = bgInQueue->GetTypeId(), bgQueueTypeId, groupTeam = queueInfo.groupTeam, queueSlot, bgClientInstanceId = bgInQueue->GetClientInstanceId(), mapId = bgInQueue->GetMapId()](World* /*world*/)
                 {
                     Player* player = sObjectMgr.GetPlayer(playerGuid);
                     if (!player)
