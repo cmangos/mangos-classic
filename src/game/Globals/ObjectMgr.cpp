@@ -6738,6 +6738,18 @@ AreaTrigger const* ObjectMgr::GetMapEntranceTrigger(uint32 Map) const
     return compareTrigger;
 }
 
+/**
+ * Lists the areatriggers which teleport players to the given map
+ */
+std::vector<uint32> ObjectMgr::GetMapEntranceTriggers(uint32 mapId) const
+{
+    std::vector<uint32> triggers;
+    for (const auto& mAreaTrigger : mAreaTriggers)
+        if (mAreaTrigger.second.target_mapId == mapId)
+            triggers.push_back(mAreaTrigger.first);
+    return triggers;
+}
+
 void ObjectMgr::PackGroupIds()
 {
     // this routine renumbers groups in such a way so they start from 1 and go up
