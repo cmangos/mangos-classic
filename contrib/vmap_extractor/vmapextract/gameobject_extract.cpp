@@ -24,6 +24,8 @@ bool ExtractSingleModel(std::string& origPath, std::string& fixedName, StringSet
     // nothing do
 
     fixedName = GetPlainName(origPath.c_str());
+    fixnamen(&fixedName[0], fixedName.length());
+    fixname2(&fixedName[0], fixedName.length());
 
     std::string output(szWorkDirWmo);                       // Stores output filename (possible changed)
     output += "/";
