@@ -368,6 +368,16 @@ void BattleGroundQueueItem::RemovePlayer(BattleGroundQueue& queue, ObjectGuid gu
     {
         if (BattleGroundInQueueInfo* bgInstance = queue.GetFreeSlotInstance(group->invitedBgTypeId, group->isInvitedToBgInstanceGuid))
             bgInstance->DecreaseInvitedCount(group->groupTeam);
+        else
+        {
+            // the instance is no longer listed, e.g. it has ended: lower the count of the battleground itself
+            sWorld.GetMessager().AddMessage([instanceId = group->isInvitedToBgInstanceGuid, bgTypeId = group->invitedBgTypeId, team = group->groupTeam](World* /*world*/)
+            {
+                if (BattleGround* bg = sBattleGroundMgr.GetBattleGround(instanceId, bgTypeId))
+                    if (uint32 count = bg->GetInvitedCount(team))
+                        bg->SetInvitedCount(team, count - 1);
+            });
+        }
     }
 
     // remove player queue info
