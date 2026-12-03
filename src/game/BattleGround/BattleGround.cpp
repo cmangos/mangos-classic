@@ -1221,7 +1221,8 @@ void BattleGround::StartBattleGround()
 {
     SetStartTime(0);
 
-    // expects to be already added in free queue
+    // already added to the free slot queue by the queue that created it
+    m_hasBgFreeSlotQueue = true;
 
     // add bg to update list
     // This must be done here, because we need to have already invited some players when first BG::Update() method is executed
