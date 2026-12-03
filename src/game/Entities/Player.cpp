@@ -2208,7 +2208,18 @@ bool Player::TeleportToBGEntryPoint()
 
 bool Player::TeleportToDelayedDest()
 {
-    return TeleportTo(m_teleport_dest.mapid, m_teleport_dest.coord_x, m_teleport_dest.coord_y, m_teleport_dest.coord_z, m_teleport_dest.orientation, m_teleport_options, GetTeleportTrigger());
+    if (TeleportTo(m_teleport_dest.mapid, m_teleport_dest.coord_x, m_teleport_dest.coord_y, m_teleport_dest.coord_z, m_teleport_dest.orientation, m_teleport_options, GetTeleportTrigger()))
+        return true;
+
+    // a player in the world stays where it is when the teleport it delayed is refused: the teleport is dropped with its transport
+    if (IsInWorld())
+    {
+        m_bHasDelayedTeleport = false;
+        m_teleportTransport = ObjectGuid();
+        SetSemaphoreTeleportNear(false);
+        SetSemaphoreTeleportFar(false);
+    }
+    return false;
 }
 
 AreaTrigger const* Player::GetTeleportTrigger() const
