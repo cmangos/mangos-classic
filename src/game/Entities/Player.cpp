@@ -548,6 +548,7 @@ Player::Player(WorldSession* session): Unit(), m_taxiTracker(*this), m_mover(thi
     m_cameraVisit = 0;
     m_bHasBeenAliveAtDelayedTeleport = true;                // overwrite always at setup teleport data, so not used infact
     m_teleport_options = 0;
+    m_teleportTriggerId = 0;
 
     m_needsZoneUpdate = false;
 
@@ -1405,7 +1406,7 @@ void Player::Update(const uint32 diff)
     SetCanDelayTeleport(false);
 
     if (IsHasDelayedTeleport() && m_semaphoreTeleport_Near)
-        TeleportTo(m_teleport_dest, m_teleport_options);
+        TeleportToDelayedDest();
 
     time_t now = time(nullptr);
 
@@ -1574,7 +1575,7 @@ void Player::Update(const uint32 diff)
         pet->Unsummon(PET_SAVE_REAGENTS, this);
 
     if (IsHasDelayedTeleport() && !m_semaphoreTeleport_Near)
-        TeleportTo(m_teleport_dest, m_teleport_options);
+        TeleportToDelayedDest();
     // a teleport delayed by a living player is not done once it died: it is dropped with its transport
     else if (m_bHasDelayedTeleport && !IsHasDelayedTeleport())
     {
@@ -2074,6 +2075,7 @@ bool Player::TeleportTo(uint32 mapid, float x, float y, float z, float orientati
                 m_teleport_dest = WorldLocation(mapid, x, y, z, orientation);
                 m_teleport_options = options;
                 m_teleportTransport = transport ? transport->GetObjectGuid() : ObjectGuid();
+                m_teleportTriggerId = (at && !assignedAreaTrigger) ? at->entry : 0;
                 // the delayed teleport may be done in the thread of another map: the world position is taken here, where the
                 // caller can read the transport
                 if (transport)
@@ -2159,6 +2161,7 @@ bool Player::TeleportTo(uint32 mapid, float x, float y, float z, float orientati
 
             m_teleport_dest = WorldLocation(mapid, final_x, final_y, final_z, final_o);
             m_teleportTransport = targetTransportGuid;
+            m_teleportTriggerId = (at && !assignedAreaTrigger) ? at->entry : 0;
             SetFallInformation(0, worldDest.z);
             // if the player is saved before worldport ack (at logout for example)
             // this will be used instead of the current location in SaveToDB
@@ -2203,6 +2206,18 @@ bool Player::TeleportToBGEntryPoint()
     return TeleportTo(m_bgData.joinPos);
 }
 
+bool Player::TeleportToDelayedDest()
+{
+    return TeleportTo(m_teleport_dest.mapid, m_teleport_dest.coord_x, m_teleport_dest.coord_y, m_teleport_dest.coord_z, m_teleport_dest.orientation, m_teleport_options, GetTeleportTrigger());
+}
+
+AreaTrigger const* Player::GetTeleportTrigger() const
+{
+    // a reload of the area triggers may have removed it or changed its target
+    AreaTrigger const* at = sObjectMgr.GetAreaTrigger(m_teleportTriggerId);
+    return (at && at->target_mapId == m_teleport_dest.mapid) ? at : nullptr;
+}
+
 void Player::SetSemaphoreTeleportNear(bool semphsetting)
 {
     m_semaphoreTeleport_Near = semphsetting;
@@ -2214,7 +2229,10 @@ void Player::SetSemaphoreTeleportFar(bool semphsetting)
 {
     m_semaphoreTeleport_Far = semphsetting;
     if (!semphsetting)
+    {
+        m_teleportTriggerId = 0;
         GetSession()->DeleteMovementPackets();
+    }
 }
 
 void Player::ProcessDelayedOperations()

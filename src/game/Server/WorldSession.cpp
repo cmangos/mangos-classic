@@ -571,7 +571,7 @@ void WorldSession::HandleBotPackets()
             // we should execute delayed teleports only for alive(!) players
             // because we don't want player's ghost teleported from graveyard
             if (_player->IsHasDelayedTeleport())
-                _player->TeleportTo(_player->m_teleport_dest, _player->m_teleport_options);
+                _player->TeleportToDelayedDest();
         }
     }
 }
@@ -1220,7 +1220,7 @@ void WorldSession::ExecuteOpcode(OpcodeHandler const& opHandle, WorldPacket& pac
         // we should execute delayed teleports only for alive(!) players
         // because we don't want player's ghost teleported from graveyard
         if (_player->IsHasDelayedTeleport())
-            _player->TeleportTo(_player->m_teleport_dest, _player->m_teleport_options);
+            _player->TeleportToDelayedDest();
     }
 
     if (packet.rpos() < packet.wpos() && sLog.HasLogLevelOrHigher(LOG_LVL_DEBUG))

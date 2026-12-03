@@ -110,7 +110,11 @@ void WorldSession::HandleMoveWorldportAckOpcode()
     }
 
     uint32 miscRequirement = 0;
-    AreaTrigger const* at = sObjectMgr.GetMapEntranceTrigger(loc.mapid);
+    // conditions may change during the transfer: the area trigger given to the teleport is checked again, else the entrance
+    // trigger of the map
+    AreaTrigger const* at = GetPlayer()->GetTeleportTrigger();
+    if (!at)
+        at = sObjectMgr.GetMapEntranceTrigger(loc.mapid);
     if (at)
     {
         if (AREA_LOCKSTATUS_OK != GetPlayer()->GetAreaTriggerLockStatus(at, miscRequirement))

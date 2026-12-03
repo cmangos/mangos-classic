@@ -904,6 +904,8 @@ class Player : public Unit
         }
 
         bool TeleportToBGEntryPoint();
+        // carries out the teleport delayed by an earlier call, with the area trigger given to that call
+        bool TeleportToDelayedDest();
 
         void SetSummonPoint(uint32 mapid, float x, float y, float z, ObjectGuid summoner)
         {
@@ -1718,6 +1720,8 @@ class Player : public Unit
         void SetLaunched(bool apply) { m_launched = apply; }
 
         WorldLocation& GetTeleportDest() { return m_teleport_dest; }
+        // area trigger given to the far teleport in progress, while it leads to the teleport destination
+        AreaTrigger const* GetTeleportTrigger() const;
         bool IsBeingTeleported() const { return m_semaphoreTeleport_Near || m_semaphoreTeleport_Far; }
         bool IsBeingTeleportedNear() const { return m_semaphoreTeleport_Near; }
         bool IsBeingTeleportedFar() const { return m_semaphoreTeleport_Far; }
@@ -2550,6 +2554,7 @@ class Player : public Unit
         uint32 m_teleport_options;
         ObjectGuid m_teleportTransport;
         Position m_teleportWorldDest;                       // world position of a delayed teleport onto a transport
+        uint32 m_teleportTriggerId;                         // area trigger given to the far teleport in progress, 0 if none
         bool m_semaphoreTeleport_Near;
         bool m_semaphoreTeleport_Far;
 
