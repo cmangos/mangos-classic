@@ -3759,9 +3759,11 @@ bool ChatHandler::HandleAccountOnlineListCommand(char* args)
     if (!ExtractOptUInt32(&args, limit, 100))
         return false;
 
-    ///- Get the list of accounts ID logged to the realm
-    //                                              0            1         2        3        4
-    auto queryResult = LoginDatabase.PQuery("SELECT distinct a.id, username, ip, gmlevel, expansion FROM account a join account_logons b on(a.id=b.accountId) WHERE active_realm_id = %u", realmID);
+    ///- Get the list of accounts ID logged to the realm, with the IP of their last logon
+    //                                              0     1         2   3        4
+    auto queryResult = LoginDatabase.PQuery("SELECT a.id, username, ip, gmlevel, expansion FROM account a "
+                                            "JOIN (SELECT accountId, MAX(id) AS lastId FROM account_logons GROUP BY accountId) l ON l.accountId = a.id "
+                                            "JOIN account_logons b ON b.id = l.lastId WHERE active_realm_id = %u", realmID);
 
     return ShowAccountListHelper(std::move(queryResult), &limit);
 }
