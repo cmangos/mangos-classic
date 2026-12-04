@@ -5804,6 +5804,15 @@ bool SpellAuraHolder::HasModifier(const uint64& modId) const
     return false;
 }
 
+bool SpellAuraHolder::HasChargedSpellModifier() const
+{
+    for (uint8 i = 0; i < MAX_EFFECT_INDEX; i++)
+        if (m_auras[i] && m_auras[i]->GetSpellModifier())
+            if (m_auras[i]->GetSpellModifier()->isFinite)
+                return true;
+    return false;
+}
+
 bool SpellAuraHolder::HasMechanic(uint32 mechanic) const
 {
     if (mechanic == m_spellProto->Mechanic)

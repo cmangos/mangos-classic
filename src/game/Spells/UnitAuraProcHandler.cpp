@@ -1760,6 +1760,16 @@ SpellAuraProcResult Unit::HandleInvisibilityAuraProc(ProcExecutionData& data)
     return SPELL_AURA_PROC_OK;
 }
 
+SpellAuraProcResult Unit::HandleNULLProc(ProcExecutionData& data)
+{
+    // no proc handler for this aura type, its proc only spends a charge
+    // but the charges of an aura with a spell modifier are spent by the spells that use the modifier
+    if (data.triggeredByAura->GetHolder()->HasChargedSpellModifier())
+        return SPELL_AURA_PROC_CANT_TRIGGER;
+
+    return SPELL_AURA_PROC_OK;
+}
+
 SpellAuraProcResult Unit::HandleSpellModProc(ProcExecutionData& /*data*/)
 {
     // one day if figured out - remove charges through proc system but currently not reliable enough for edge cases

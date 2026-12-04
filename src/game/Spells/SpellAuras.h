@@ -171,6 +171,7 @@ class SpellAuraHolder
         bool DropAuraCharge();                               // return true if last charge dropped
         void ResetSpellModCharges();
         bool HasModifier(const uint64& modId) const;
+        bool HasChargedSpellModifier() const;
 
         uint32 GetAuraApplyTime() const { return m_applyTime; }
         uint32 GetAuraApplyMSTime() const { return m_applyMSTime; } // milliseconds time
