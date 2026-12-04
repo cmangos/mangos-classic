@@ -274,6 +274,11 @@ bool GameObject::Create(uint32 dbGuid, uint32 guidlow, uint32 name_id, Map* map,
             break;
     }
 
+    // the state of a spawn overrides the default of its template, before scripts see the object
+    if (GameObjectData const* data = sObjectMgr.GetGOData(dbGuid))
+        if (data->goState != -1)
+            SetGoState(GOState(data->goState));
+
     if (goinfo->StringId)
         SetStringId(goinfo->StringId, true);
 
@@ -921,9 +926,6 @@ bool GameObject::LoadFromDB(uint32 dbGuid, Map* map, uint32 newGuid, uint32 forc
 
     if (!Create(dbGuid, newGuid, entry, map, x, y, z, ang, rotation0, rotation1, rotation2, rotation3, animprogress, GO_STATE_READY))
         return false;
-
-    if (data->goState != -1)
-        SetGoState(GOState(data->goState));
 
     if (group)
         SetGameObjectGroup(group);
