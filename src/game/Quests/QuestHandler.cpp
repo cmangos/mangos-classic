@@ -369,8 +369,9 @@ void WorldSession::HandleQuestgiverChooseRewardOpcode(WorldPacket& recv_data)
         {
             _player->RewardQuest(pQuest, reward, pObject);
 
-            // Send next quest
-            if (Quest const* nextquest = _player->GetNextQuest(guid, pQuest))
+            // Send next quest, only if the player can take it
+            Quest const* nextquest = _player->GetNextQuest(guid, pQuest);
+            if (nextquest && _player->CanTakeQuest(nextquest, false))
                 _player->GetPlayerMenu()->SendQuestGiverQuestDetails(nextquest, guid, true);
         }
         else
