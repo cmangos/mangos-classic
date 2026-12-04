@@ -4158,9 +4158,18 @@ void Spell::EffectScriptEffect(SpellEffectIndex eff_idx)
             {
                 if (!unitTarget || !unitTarget->IsAlive())
                     return;
+                // ranks learned below level 20 heal through their own spell, whose bonus coefficient includes the low level penalty
+                uint32 healSpellId;
+                switch (m_spellInfo->Id)
+                {
+                    case 635: healSpellId = 19982; break;   // Rank 1
+                    case 639: healSpellId = 19981; break;   // Rank 2
+                    case 647: healSpellId = 19980; break;   // Rank 3
+                    default:  healSpellId = 19968; break;
+                }
                 int32 heal = damage;
                 int32 spellid = m_spellInfo->Id;            // send main spell id as basepoints for not used effect
-                m_caster->CastCustomSpell(unitTarget, 19968, &heal, &spellid, nullptr, TRIGGERED_IGNORE_GCD | TRIGGERED_IGNORE_CURRENT_CASTED_SPELL | TRIGGERED_HIDE_CAST_IN_COMBAT_LOG | TRIGGERED_INSTANT_CAST);
+                m_caster->CastCustomSpell(unitTarget, healSpellId, &heal, &spellid, nullptr, TRIGGERED_IGNORE_GCD | TRIGGERED_IGNORE_CURRENT_CASTED_SPELL | TRIGGERED_HIDE_CAST_IN_COMBAT_LOG | TRIGGERED_INSTANT_CAST);
             }
             // Flash of Light
             else if (m_spellInfo->SpellIconID  == 242)

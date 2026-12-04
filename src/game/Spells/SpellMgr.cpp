@@ -163,10 +163,17 @@ uint32 GetSpellCastTime(SpellEntry const* spellInfo, WorldObject* caster, Spell*
         }
     }
 
-    // [workaround] holy light need script effect, but 19968 spell for it have 2.5 cast time sec
-    // it should be instant instead
-    if (spellInfo->Id == 19968)
-        castTime = 0;
+    // [workaround] holy light need script effect, but the heal spells for it have 2.5 cast time sec
+    // they should be instant instead
+    switch (spellInfo->Id)
+    {
+        case 19968:
+        case 19980:
+        case 19981:
+        case 19982:
+            castTime = 0;
+            break;
+    }
 
     return (castTime > 0) ? uint32(castTime) : 0;
 }
