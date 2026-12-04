@@ -45,7 +45,6 @@ enum
 
     GO_GATE_KIRTONOS        = 175570,
     GO_VIEWING_ROOM_DOOR    = 175167,                       // Must be opened in reload case
-    GO_GATE_RAS             = 177370,
     GO_GATE_MALICIA         = 177375,
     GO_GATE_THEOLEN         = 177377,
     GO_GATE_POLKELT         = 177376,

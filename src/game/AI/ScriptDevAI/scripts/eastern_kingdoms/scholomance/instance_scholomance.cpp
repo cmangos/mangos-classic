@@ -90,7 +90,6 @@ void instance_scholomance::OnObjectCreate(GameObject* pGo)
             if (m_auiEncounter[TYPE_RATTLEGORE] == DONE)
                 pGo->SetGoState(GO_STATE_ACTIVE);
         case GO_GATE_KIRTONOS:
-        case GO_GATE_RAS:
         case GO_GATE_GANDLING:
             m_goEntryGuidStore[pGo->GetEntry()] = pGo->GetObjectGuid();
             break;
@@ -176,11 +175,9 @@ void instance_scholomance::SetData(uint32 uiType, uint32 uiData)
                     DoRespawnEntranceRoom(pPlayer);
             }
             break;
+        // Ras Frostwhisper's door and the room gates stay open during these fights;
+        // only Gandling's shadow portal events close the room gates
         case TYPE_RAS_FROSTWHISPER:
-            m_auiEncounter[uiType] = uiData;
-            DoUseDoorOrButton(GO_GATE_RAS);
-            break;
-        // The room gates stay open during the room boss fights: only Gandling's shadow portal events close them
         case TYPE_MALICIA:
         case TYPE_THEOLEN:
         case TYPE_POLKELT:
