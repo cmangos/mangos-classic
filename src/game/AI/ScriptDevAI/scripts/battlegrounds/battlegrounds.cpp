@@ -133,6 +133,10 @@ struct FlagAuraBg : public AuraScript, public SpellScript
 
     void OnApply(Aura* aura, bool apply) const override
     {
+        // handled once per holder: Silithyst has three aura effects, a battleground flag only the first
+        if (aura->GetEffIndex() != EFFECT_INDEX_0)
+            return;
+
         Unit* unitTarget = aura->GetTarget();
         if (!unitTarget || !unitTarget->IsPlayer())
             return;
