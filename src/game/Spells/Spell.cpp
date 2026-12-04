@@ -793,12 +793,6 @@ void Spell::prepareDataForTriggerSystem()
 
     if ((m_castItemGuid && m_spellInfo->SpellFamilyFlags == nullptr) || m_doNotProc)
         m_canTrigger = false;                               // Do not trigger from item cast spell
-
-    // effects negative without caster or target, used for spell threat
-    m_negativeEffectMask = 0x0;
-    for (int i = 0; i < MAX_EFFECT_INDEX; ++i)
-        if (!IsPositiveEffect(m_spellInfo, SpellEffectIndex(i)))
-            m_negativeEffectMask |= (1 << i);
 }
 
 void Spell::PrepareMasksForProcSystem(uint8 effectMask, uint32& procAttacker, uint32& procVictim, WorldObject* caster, WorldObject* target)
@@ -4554,27 +4548,10 @@ void Spell::HandleThreatSpells()
     if (threatEntry->ap_bonus != 0.0f)
         threat += threatEntry->ap_bonus * affectiveCaster->GetTotalAttackPowerValue(GetWeaponAttackType(m_spellInfo));
 
-    bool positive = true;
     uint8 effectMask = 0;
     for (int i = 0; i < MAX_EFFECT_INDEX; ++i)
         if (m_spellInfo->Effect[i])
             effectMask |= (1 << i);
-
-    if (m_negativeEffectMask & effectMask)
-    {
-        // can only handle spells with clearly defined positive/negative effect, check at spell_threat loading probably not perfect
-        // so abort when only some effects are negative.
-        if ((m_negativeEffectMask & effectMask) != effectMask)
-        {
-            DEBUG_FILTER_LOG(LOG_FILTER_SPELL_CAST, "Spell %u, rank %u, is not clearly positive or negative, ignoring bonus threat", m_spellInfo->Id, sSpellMgr.GetSpellRank(m_spellInfo->Id));
-            return;
-        }
-        positive = false;
-    }
-
-    // before 2.0.1 threat from positive effects not dependent from targets amount
-    if (!positive)
-        threat /= m_UniqueTargetInfo.size();
 
     for (TargetList::const_iterator ihit = m_UniqueTargetInfo.begin(); ihit != m_UniqueTargetInfo.end(); ++ihit)
     {
@@ -4588,9 +4565,24 @@ void Spell::HandleThreatSpells()
         if (!threatEntry->CanCauseThreatOnMask(ihit->effectHitMask))
             continue;
 
-        // positive spells distribute threat among all units that are in combat with target, like healing
-        if (positive)
+        // an effect aimed at a neutral target is negative only on a target the caster can attack
+        uint8 negativeEffectMask = 0;
+        for (int i = 0; i < MAX_EFFECT_INDEX; ++i)
+            if ((effectMask & (1 << i)) && !IsPositiveEffect(m_spellInfo, SpellEffectIndex(i), affectiveCaster, target))
+                negativeEffectMask |= (1 << i);
+
+        // can only handle spells with clearly defined positive/negative effect, check at spell_threat loading probably not perfect
+        // so skip the target when only some effects are negative.
+        if (negativeEffectMask && negativeEffectMask != effectMask)
         {
+            DEBUG_FILTER_LOG(LOG_FILTER_SPELL_CAST, "Spell %u, rank %u, is not clearly positive or negative, ignoring bonus threat", m_spellInfo->Id, sSpellMgr.GetSpellRank(m_spellInfo->Id));
+            continue;
+        }
+
+        // positive spells distribute threat among all units that are in combat with target, like healing
+        if (!negativeEffectMask)
+        {
+            // before 2.0.1 threat from positive effects not dependent from targets amount
             target->getHostileRefManager().threatAssist(affectiveCaster, threat * m_helpfulThreatCoeff, m_spellInfo, false, true);
         }
         // for negative spells threat gets distributed among affected targets
@@ -4599,11 +4591,11 @@ void Spell::HandleThreatSpells()
             if (!target->CanHaveThreatList())
                 continue;
 
-            target->AddThreat(affectiveCaster, threat, false, GetSpellSchoolMask(m_spellInfo), m_spellInfo);
+            target->AddThreat(affectiveCaster, threat / m_UniqueTargetInfo.size(), false, GetSpellSchoolMask(m_spellInfo), m_spellInfo);
         }
     }
 
-    DEBUG_FILTER_LOG(LOG_FILTER_SPELL_CAST, "Spell %u added an additional %f threat for %s " SIZEFMTD " target(s)", m_spellInfo->Id, threat, positive ? "assisting" : "harming", m_UniqueTargetInfo.size());
+    DEBUG_FILTER_LOG(LOG_FILTER_SPELL_CAST, "Spell %u added an additional %f threat for " SIZEFMTD " target(s)", m_spellInfo->Id, threat, m_UniqueTargetInfo.size());
 }
 
 void Spell::ExecuteEffects(Unit* unitTarget, Item* itemTarget, GameObject* GOTarget, uint32 effectMask)
