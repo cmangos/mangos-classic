@@ -135,7 +135,6 @@ struct mob_colonel_kurzenAI : public CombatAI
         {
             case KURZEN_ACTION_VANISH:
             {
-                m_creature->SetCombatOnlyStealth(true); // must be before smoke bomb
                 DoCastSpellIfCan(nullptr, SPELL_SMOKE_BOMB);
                 ResetCombatAction(KURZEN_ACTION_GAROTTE, urand(2000, 6000));
                 DisableCombatAction(action);
@@ -147,7 +146,6 @@ struct mob_colonel_kurzenAI : public CombatAI
                 if (m_creature->HasAura(SPELL_STEALTH))
                     DoCastSpellIfCan(m_creature->GetVictim(), SPELL_GARROTE);
 
-                m_creature->SetCombatOnlyStealth(false);
                 ResetCombatAction(KURZEN_ACTION_VANISH, urand(6000, 12000));
                 DisableCombatAction(action);
                 break;
