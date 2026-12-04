@@ -3529,14 +3529,12 @@ bool Player::IsNeedCastPassiveLikeSpellAtLearn(SpellEntry const* spellInfo) cons
 {
     ShapeshiftForm form = GetShapeshiftForm();
 
-    if (spellInfo->HasAttribute(SPELL_ATTR_EX_CAST_WHEN_LEARNED))
-        return true;
-
     if (IsNeedCastSpellAtFormApply(spellInfo, form))        // SPELL_ATTR_PASSIVE | SPELL_ATTR_DO_NOT_DISPLAY spells
         return true;                                        // all stance req. cases, not have auarastate cases
 
+    // a passive spell, even one flagged to be cast when learned, needs the form and aura state checks below
     if (!spellInfo->HasAttribute(SPELL_ATTR_PASSIVE))
-        return false;
+        return spellInfo->HasAttribute(SPELL_ATTR_EX_CAST_WHEN_LEARNED);
 
     // note: form passives activated with shapeshift spells be implemented by HandleShapeshiftBoosts instead of spell_learn_spell
     // talent dependent passives activated at form apply have proper stance data
