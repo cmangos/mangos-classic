@@ -1472,16 +1472,19 @@ void Spell::EffectDummy(SpellEffectIndex eff_idx)
             {
                 if (Item* castItem = GetCastItem())
                 {
-                    // found spelldamage coefficients of 0.381% per 0.1 speed and 15.244 per 4.0 speed
-                    // but own calculation say 0.385 gives at most one point difference to published values
-                    int32 bonusDamage = m_caster->SpellBaseDamageBonusDone(GetSpellSchoolMask(m_spellInfo))
-                                        + unitTarget->SpellBaseDamageBonusTaken(GetSpellSchoolMask(m_spellInfo));
-                    // Does Amplify Magic/Dampen Magic influence flametongue? If not, the above addition must be removed.
+                    // the attack spell adds the spell damage bonus through its bonus coefficient
+                    // ranks learned below level 20 have their own attack spell, whose bonus coefficient includes the low level penalty
+                    uint32 attackSpellId;
+                    switch (m_spellInfo->Id)
+                    {
+                        case 8026: attackSpellId = 29469; break;    // Rank 1
+                        case 8028: attackSpellId = 29470; break;    // Rank 2
+                        default:   attackSpellId = 10444; break;
+                    }
                     float weaponSpeed = float(castItem->GetProto()->Delay) / float(IN_MILLISECONDS);
-                    bonusDamage = m_caster->SpellBonusWithCoeffs(m_spellInfo, eff_idx, 0, bonusDamage, 0, false); // apply spell coeff
-                    int32 totalDamage = (damage * 0.01 * weaponSpeed) + bonusDamage;
+                    int32 totalDamage = damage * 0.01 * weaponSpeed;
 
-                    m_caster->CastCustomSpell(unitTarget, 10444, &totalDamage, nullptr, nullptr, TRIGGERED_OLD_TRIGGERED, castItem);
+                    m_caster->CastCustomSpell(unitTarget, attackSpellId, &totalDamage, nullptr, nullptr, TRIGGERED_OLD_TRIGGERED, castItem);
                 }
                 else
                     sLog.outError("Spell::EffectDummy: spell %i requires cast Item", m_spellInfo->Id);
