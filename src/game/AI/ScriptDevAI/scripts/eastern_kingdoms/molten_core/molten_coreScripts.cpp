@@ -48,6 +48,10 @@ bool GOUse_go_molten_core_rune(Player* /*pPlayer*/, GameObject* pGo)
             if (pInstance->GetData(m_aMoltenCoreRunes[i].m_uiType) != DONE)
                 return true;
 
+            // a rune starts lit and activated: make it ready so that the use douses it
+            pGo->SetLootState(GO_READY);
+            pGo->UseDoorOrButton();
+
             pInstance->SetData(m_aMoltenCoreRunes[i].m_uiType, SPECIAL);
             return false;
         }
