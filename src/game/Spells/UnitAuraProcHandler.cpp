@@ -678,6 +678,13 @@ Unit::SpellProcEventTriggerCheck Unit::IsTriggeredAtSpellProcEvent(ProcExecution
 
     if (spellProto->HasAttribute(SPELL_ATTR_EX2_PROC_COOLDOWN_ON_FAILURE))
     {
+        // a channel whose own hit can proc the aura makes the one roll of the channel itself: the spells it casts make none,
+        // also when the proc cooldown keeps the channel from rolling
+        if (data.spell && IsChanneledSpell(data.spell->m_spellInfo))
+            for (uint8 i = 0; i < MAX_EFFECT_INDEX; ++i)
+                if (Aura* aura = holder->m_auras[i])
+                    data.spell->RegisterAuraProc(aura);
+
         // a failed roll arms the proc cooldown as a success does, so no roll is made while it runs
         if (!holder->IsProcReady(GetMap()->GetCurrentClockTime()))
             return SpellProcEventTriggerCheck::SPELL_PROC_TRIGGER_FAILED;
