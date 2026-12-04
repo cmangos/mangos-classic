@@ -588,9 +588,12 @@ bool WorldState::IsDragonSpawned(uint32 entry)
 
 void WorldState::RespawnEmeraldDragons()
 {
+    std::vector<uint32> ids = { NPC_YSONDRE, NPC_LETHON, NPC_EMERISS, NPC_TAERAR };
+    // a saved state with unknown bits, or positions that do not hold each dragon once, starts over
+    if (m_emeraldDragonsState > 0xF || !std::is_permutation(ids.begin(), ids.end(), m_emeraldDragonsChosenPositions.begin()))
+        m_emeraldDragonsState = 0xF;
     if (m_emeraldDragonsState == 0xF)
     {
-        std::vector<uint32> ids = { NPC_YSONDRE, NPC_LETHON, NPC_EMERISS, NPC_TAERAR };
         for (uint32 i = 3; i > 0; --i)
         {
             uint32 random = urand(0, i);
