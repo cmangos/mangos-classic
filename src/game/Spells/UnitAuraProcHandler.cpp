@@ -676,6 +676,13 @@ Unit::SpellProcEventTriggerCheck Unit::IsTriggeredAtSpellProcEvent(ProcExecution
     if (!canProc[EFFECT_INDEX_0] && !canProc[EFFECT_INDEX_1] && !canProc[EFFECT_INDEX_2])
         return SpellProcEventTriggerCheck::SPELL_PROC_TRIGGER_FAILED;
 
+    if (spellProto->HasAttribute(SPELL_ATTR_EX2_PROC_COOLDOWN_ON_FAILURE))
+    {
+        // a failed roll arms the proc cooldown as a success does, so no roll is made while it runs
+        if (!holder->IsProcReady(GetMap()->GetCurrentClockTime()))
+            return SpellProcEventTriggerCheck::SPELL_PROC_TRIGGER_FAILED;
+    }
+
     if (roll_chance_f(chance))
         return SpellProcEventTriggerCheck::SPELL_PROC_TRIGGER_OK;
     else
