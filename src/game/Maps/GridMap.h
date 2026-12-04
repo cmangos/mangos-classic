@@ -82,12 +82,14 @@ class GridMap
 
         // For fast check
         bool m_fullyLoaded;
+        bool m_hasTerrain;
 
         bool loadAreaData(FILE* in, uint32 offset, uint32 size);
         bool loadHeightData(FILE* in, uint32 offset, uint32 size);
         bool loadGridMapLiquidData(FILE* in, uint32 offset, uint32 size);
         bool loadHolesData(FILE* in, uint32 offset, uint32 size);
         bool isHole(int row, int col) const;
+        bool isHoleEverywhere() const;
 
         // Get height functions and pointers
         typedef float(GridMap::*pGetHeightPtr)(float x, float y) const;
@@ -106,6 +108,8 @@ class GridMap
         void unloadData();
         bool IsFullyLoaded() const { return m_fullyLoaded; }
         void SetFullyLoaded() { m_fullyLoaded = true; }
+        // false without .map file, or when holes remove the whole terrain of the grid
+        bool HasTerrain() const { return m_hasTerrain; }
 
         static bool ExistMap(uint32 mapid, int gx, int gy);
         static bool ExistVMap(uint32 mapid, int gx, int gy);
@@ -174,6 +178,8 @@ class TerrainInfo : public Referencable<std::atomic_long>
         void CleanUpGrids(const uint32 diff);
 
         bool CanCheckLiquidLevel(float x, float y) const;
+        // the grid is loaded and its ground is not only made of models (vmaps, gameobjects); never loads a grid
+        bool HasLoadedTerrain(float x, float y) const;
 
     protected:
         friend class Map;

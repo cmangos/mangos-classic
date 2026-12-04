@@ -160,13 +160,13 @@ bool PathFinder::calculate(Vector3 const& start, Vector3 const& dest, bool force
         DEBUG_FILTER_LOG(LOG_FILTER_PATHFINDING, "++ PathFinder::calculate() for %u \n", m_sourceUnit->GetGUIDLow());
 
     // make sure navMesh works - we can run on map w/o mmap
-    // check if the start and end point have a .mmtile loaded (can we pass via not loaded tile on the way?)
+    // a point with neither tile nor terrain gets a straight line too
 #ifdef ENABLE_PLAYERBOTS
     if (!m_navMesh || !m_navMeshQuery || (m_sourceUnit && m_sourceUnit->hasUnitState(UNIT_STAT_IGNORE_PATHFINDING)) ||
 #else
     if (!m_navMesh || !m_navMeshQuery || m_sourceUnit->hasUnitState(UNIT_STAT_IGNORE_PATHFINDING) ||
 #endif    
-        !HaveTile(start) || !HaveTile(dest))
+        !HaveTileOrTerrain(start) || !HaveTileOrTerrain(dest))
     {
         BuildShortcut();
         m_type = PathType(PATHFIND_NORMAL | PATHFIND_NOT_USING_PATH);
@@ -1151,6 +1151,15 @@ bool PathFinder::HaveTile(const Vector3& p) const
     return (m_navMesh->getTileAt(tx, ty, 0) != nullptr); // Don't use layer so always set to 0
 }
 
+// A point without a loaded tile is a hole in the navmesh for BuildPolyPath when its grid has terrain:
+// no tile is built for flat ground or deep water, such as the open sea. A grid without terrain is only
+// made of models, such as a floor of gameobjects that the navmesh may lack, and a point there gets a
+// straight line, as in a grid that is not loaded.
+bool PathFinder::HaveTileOrTerrain(const Vector3& p) const
+{
+    return HaveTile(p) || (m_sourceUnit && m_sourceUnit->GetTerrain()->HasLoadedTerrain(p.x, p.y));
+}
+
 uint32 PathFinder::fixupCorridor(dtPolyRef* path, uint32 npath, uint32 maxPath, dtPolyRef const* visited, uint32 nvisited)
 {
     int32 furthestPath = -1;
@@ -1400,9 +1409,9 @@ void PathFinder::ComputePathToRandomPoint(Vector3 const& startPoint, float maxRa
     setEndPosition(endPoint);
 
     // make sure navMesh works - we can run on map w/o mmap
-    // check if the start and end point have a .mmtile loaded (can we pass via not loaded tile on the way?)
+    // a point with neither tile nor terrain gets a straight line too
     if (!m_navMesh || !m_navMeshQuery || m_sourceUnit->hasUnitState(UNIT_STAT_IGNORE_PATHFINDING) ||
-        !HaveTile(currPos) || !HaveTile(endPoint))
+        !HaveTileOrTerrain(currPos) || !HaveTileOrTerrain(endPoint))
     {
         BuildShortcut();
         m_type = PathType(PATHFIND_NORMAL | PATHFIND_SHORTCUT);
