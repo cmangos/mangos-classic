@@ -96,6 +96,8 @@ void instance_molten_core::OnObjectCreate(GameObject* pGo)
             {
                 if (m_aMoltenCoreRune.m_uiRuneEntry == pGo->GetEntry() && GetData(m_aMoltenCoreRune.m_uiType) == SPECIAL)
                 {
+                    // the rune starts lit and activated: make it ready so that the use douses it
+                    pGo->SetLootState(GO_READY);
                     pGo->UseDoorOrButton();
                     break;
                 }
