@@ -864,7 +864,7 @@ class Spell
         // Spell trigger system
         //******************************************
         bool   m_canTrigger;                                // Can start trigger (m_IsTriggeredSpell can`t use for this)
-        uint8  m_negativeEffectMask;                        // Use for avoid sent negative spell procs for additional positive effects only targets
+        uint8  m_negativeEffectMask;                        // effects negative without caster or target, used for spell threat
         void prepareDataForTriggerSystem();
         void PrepareMasksForProcSystem(uint8 effectMask, uint32& procAttacker, uint32& procVictim, WorldObject* caster, WorldObject* target);
 

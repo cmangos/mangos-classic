@@ -794,8 +794,7 @@ void Spell::prepareDataForTriggerSystem()
     if ((m_castItemGuid && m_spellInfo->SpellFamilyFlags == nullptr) || m_doNotProc)
         m_canTrigger = false;                               // Do not trigger from item cast spell
 
-    // some negative spells have positive effects to another or same targets
-    // avoid triggering negative hit for only positive targets
+    // effects negative without caster or target, used for spell threat
     m_negativeEffectMask = 0x0;
     for (int i = 0; i < MAX_EFFECT_INDEX; ++i)
         if (!IsPositiveEffect(m_spellInfo, SpellEffectIndex(i)))
@@ -1196,7 +1195,7 @@ void Spell::DoAllEffectOnTarget(TargetInfo* target)
     // for example caster bonus or animation,
     // except miss case where will assigned PROC_EX_* flags later
     if (((procAttacker | procVictim) & NEGATIVE_TRIGGER_MASK) &&
-            !(target->effectHitMask & m_negativeEffectMask) && missInfo == SPELL_MISS_NONE)
+            IsPositiveEffectMask(m_spellInfo, target->effectHitMask, caster, unitTarget) && missInfo == SPELL_MISS_NONE)
     {
         procAttacker = PROC_FLAG_NONE;
         procVictim   = PROC_FLAG_NONE;
