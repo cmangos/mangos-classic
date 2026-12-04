@@ -307,6 +307,21 @@ struct npc_taelan_fordringAI: public npc_escortAI, private DialogueHelper
         }
     }
 
+    void JustRespawned() override
+    {
+        // the root of the scripted death in EnterEvadeMode outlives the despawn:
+        // clear it before the respawned creature is sent to clients
+        m_creature->m_movementInfo.RemoveMovementFlag(MOVEFLAG_ROOT);
+
+        m_scarletComplete = false;
+        m_fightStarted = false;
+        m_taelanDead = false;
+        m_hasMount = false;
+        DisableDialogue();
+
+        npc_escortAI::JustRespawned();
+    }
+
     void JustReachedHome() override
     {
         if (m_scarletComplete)
@@ -404,6 +419,7 @@ struct npc_taelan_fordringAI: public npc_escortAI, private DialogueHelper
                 CreatureList lCavaliersInRange;
                 GetCreatureListWithEntryInGrid(lCavaliersInRange, m_creature, NPC_SCARLET_CAVALIER, 10.0f);
 
+                m_lCavalierGuids.clear();
                 uint8 index = 0;
                 for (auto* cavalier : lCavaliersInRange)
                 {
