@@ -1961,7 +1961,13 @@ void Creature::SetDeathState(DeathState s)
 
     if (s == JUST_ALIVED)
     {
-        clearUnitState(static_cast<uint32>(UNIT_STAT_ALL_STATE));
+        // The AI and the root it holds (SESSILE, scripts) outlive the respawn: every
+        // other state is cleared, and the root flags when no root remains, with no
+        // packet: clients receive the respawned creature in a create block
+        const uint32 aiRoot = hasUnitState(UNIT_STAT_AI_ROOT) ? (UNIT_STAT_AI_ROOT | UNIT_STAT_ROOT) : 0;
+        clearUnitState(static_cast<uint32>(UNIT_STAT_ALL_STATE) & ~aiRoot);
+        if (!IsImmobilizedState())
+            SetMoveRootFlags(false);
 
         Unit::SetDeathState(ALIVE);
 

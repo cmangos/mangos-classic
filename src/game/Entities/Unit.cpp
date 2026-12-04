@@ -741,23 +741,26 @@ void Unit::SendHeartBeat()
     SendMessageToSet(data, true);
 }
 
+void Unit::SetMoveRootFlags(bool state)
+{
+    if (state)
+    {
+        m_movementInfo.RemoveMovementFlag(movementFlagsMask);
+        m_movementInfo.AddMovementFlag(MOVEFLAG_ROOT);
+    }
+    else
+        m_movementInfo.RemoveMovementFlag(MOVEFLAG_ROOT);
+
+    m_movementInfo.stime = World::GetCurrentMSTime(); // mark latest root change
+}
+
 void Unit::SendMoveRoot(bool state, bool broadcastOnly)
 {
     const Player* client = GetClientControlling();
 
     // Apply flags in-place when unit currently is not controlled by a player
     if (!client && !broadcastOnly)
-    {
-        if (state)
-        {
-            m_movementInfo.RemoveMovementFlag(movementFlagsMask);
-            m_movementInfo.AddMovementFlag(MOVEFLAG_ROOT);
-        }
-        else
-            m_movementInfo.RemoveMovementFlag(MOVEFLAG_ROOT);
-
-        m_movementInfo.stime = World::GetCurrentMSTime(); // mark latest root change
-    }
+        SetMoveRootFlags(state);
 
     if (!IsInWorld())
         return;
