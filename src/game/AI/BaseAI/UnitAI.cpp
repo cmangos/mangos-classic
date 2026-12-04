@@ -1161,10 +1161,13 @@ bool UnitAI::IsMainSpellPrevented(SpellEntry const* spellInfo) const
 
 bool UnitAI::IsEligibleForDistancing() const
 {
+    if (!m_mainSpellInfo)
+        return false;
+
     if (m_unit->GetPowerType() != POWER_MANA)
         return true;
 
-    return m_mainSpellInfo && m_mainSpellCost * 2 < m_unit->GetPower(POWER_MANA);
+    return m_mainSpellCost * 2 < m_unit->GetPower(POWER_MANA);
 }
 
 void UnitAI::SpellListChanged()
