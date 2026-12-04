@@ -240,6 +240,7 @@ INSERT INTO spell_scripts(Id, ScriptName) VALUES
 (28345,'spell_communique_trigger'),
 (31315,'spell_summon_boss'),
 (31770,'spell_guard_slipkik_trigger'),
+(27853,'spell_increased_healing_done_dummy'),
 (27855,'spell_increased_healing_done_dummy'),
 (28856,'spell_increased_healing_done_dummy'),
 (28851,'spell_increased_healing_done_dummy'),
