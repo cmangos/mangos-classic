@@ -11029,13 +11029,14 @@ class UnitVisitObjectsInRangeNotifyEvent : public BasicEvent
                 MaNGOS::CreatureVisitObjectsNotifier notify(creature);
                 Cell::VisitAllObjects(&m_owner, notify, radius);
             }
-            m_owner.FinalizeAINotifyEvent();
+            // a visit forced while this one runs stays scheduled
+            m_owner.FinalizeAINotifyEvent(this);
             return true;
         }
 
         void Abort(uint64) override
         {
-            m_owner.FinalizeAINotifyEvent();
+            m_owner.FinalizeAINotifyEvent(this);
         }
 
     private:

@@ -555,6 +555,8 @@ void UnitAI::DetectOrAttack(Unit* who)
             m_unit->SetFacingTo(m_unit->GetAngle(who));
             m_unit->GetMotionMaster()->MoveDistract(TIME_INTERVAL_LOOK);
             m_lastStealthAlertTime = m_unit->GetMap()->GetCurrentClockTime();
+            // the next sight check decides on the attack, even when neither unit moves until then
+            m_unit->ScheduleAINotify(World::GetRelocationAINotifyDelay(), true);
             OnStealthAlert(who);
             return;
         }

@@ -2350,7 +2350,7 @@ class Unit : public WorldObject
 
         void ScheduleAINotify(uint32 delay, bool forced = false);
         bool IsAINotifyScheduled() const { return m_AINotifyEvent != nullptr;}
-        void FinalizeAINotifyEvent() { m_AINotifyEvent = nullptr; }
+        void FinalizeAINotifyEvent(BasicEvent const* event) { if (m_AINotifyEvent == event) m_AINotifyEvent = nullptr; }
         void AbortAINotifyEvent();
         void OnRelocated();
 
