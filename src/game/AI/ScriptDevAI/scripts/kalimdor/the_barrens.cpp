@@ -961,7 +961,8 @@ public:
     void FinishEvent()
     {
         // despawn all remaining creature
-        DoScriptText(YELL_RETREAT, m_creature);
+        if (m_creature->IsAlive())
+            DoScriptText(YELL_RETREAT, m_creature);
         ForceDespawn(m_hordeCreatureMap);
         ForceDespawn(m_kolkarCreatureMap);
 
@@ -989,7 +990,7 @@ public:
                 // save the killed guid and respawn time for later use in SpawnCreature
                 m_killedHordeGuid.emplace_back(killed->GetObjectGuid(), respTime);
 
-                if (urand(0,1))
+                if (urand(0,1) && m_creature->IsAlive())
                     DoScriptText(SAY_DEFENDER, m_creature);
                 break;
             }

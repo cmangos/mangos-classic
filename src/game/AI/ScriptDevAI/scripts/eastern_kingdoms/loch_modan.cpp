@@ -96,7 +96,7 @@ struct npc_miranAI: public npc_escortAI
         if (summoned->GetEntry() == NPC_DARK_IRON_RAIDER)
         {
             --m_uiDwarves;
-            if (!m_uiDwarves)
+            if (!m_uiDwarves && m_creature->IsAlive())
             {
                 DoBroadcastText(SAY_MIRAN_2, m_creature);
                 SetEscortPaused(false);

@@ -398,7 +398,7 @@ struct npc_areiAI : public npc_escortAI, private DialogueHelper
         {
             m_lSummonsGuids.remove(pSummoned->GetObjectGuid());
 
-            if (m_lSummonsGuids.empty())
+            if (m_lSummonsGuids.empty() && m_creature->IsAlive())
                 StartNextDialogueText(SAY_CLEAR_PATH);
         }
     }

@@ -220,7 +220,7 @@ struct boss_mandokirAI : public CombatAI
 
     void SummonedCreatureJustDied(Creature* summoned) override
     {
-        if (summoned->GetEntry() == NPC_OHGAN)
+        if (summoned->GetEntry() == NPC_OHGAN && m_creature->IsAlive())
         {
             DoCastSpellIfCan(nullptr, SPELL_ENRAGE, CAST_TRIGGERED);
             DoScriptText(EMOTE_RAGE, m_creature);

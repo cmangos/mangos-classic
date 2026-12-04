@@ -206,7 +206,7 @@ struct npc_muglashAI : public npc_escortAI
             case NPC_WRATH_SORCERESS:
                 --m_uiWaveOneAlive;
                 // Continue Event if all are dead and spawn 2nd wave already
-                if (m_uiWaveOneAlive == 0)
+                if (m_uiWaveOneAlive == 0 && m_creature->IsAlive())
                 {
                     for (auto& i : secondnagaLocations)
                         m_creature->SummonCreature(i.uiEntry, i.m_fx, i.m_fy, i.m_fz, 0.0f, TEMPSPAWN_TIMED_OOC_DESPAWN, 60000, true, true);
@@ -219,7 +219,7 @@ struct npc_muglashAI : public npc_escortAI
             case NPC_WRATH_PRIESTESS:
                 --m_uiWaveTwoAlive;
                 // If 2nd Wave is Dead go to next waypoint and spawn Vorsha
-                if (m_uiWaveTwoAlive == 0)
+                if (m_uiWaveTwoAlive == 0 && m_creature->IsAlive())
                 {
                     m_creature->SummonCreature(NPC_VORSHA, 3630.2092f, 1190.3536f, -16.624332f, 0.0f, TEMPSPAWN_TIMED_OOC_DESPAWN, 60000, true, false);
                     SetEscortPaused(false); // go to next waypoint

@@ -277,6 +277,9 @@ struct npc_grark_lorkrubAI : public npc_escortAI, private DialogueHelper
     {
         ++m_uiKilledCreatures;
 
+        if (!m_creature->IsAlive())
+            return;
+
         switch (m_uiKilledCreatures)
         {
             case 4:

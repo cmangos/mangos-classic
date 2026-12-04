@@ -247,7 +247,7 @@ struct npc_daphne_stilwellAI : public npc_escortAI
     {
         m_summonedRaidersGUIDs.remove(summoned->GetObjectGuid());
 
-        if (m_summonedRaidersGUIDs.empty())
+        if (m_summonedRaidersGUIDs.empty() && m_creature->IsAlive())
         {
             if (m_wave == 3)
             {

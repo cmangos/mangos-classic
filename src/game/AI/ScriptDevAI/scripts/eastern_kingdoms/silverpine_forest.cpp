@@ -227,7 +227,7 @@ struct npc_deathstalker_faerleiaAI : public ScriptedAI
     {
         --m_uiSummonCount;
 
-        if (!m_uiSummonCount)
+        if (!m_uiSummonCount && m_creature->IsAlive())
         {
             DoCastSpellIfCan(m_creature, SPELL_DRINK_POTION);
 
