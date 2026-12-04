@@ -414,12 +414,14 @@ struct npc_disciple_of_naralexAI : public npc_escortAI
                                     pNaralex->GetMotionMaster()->MoveFollow(m_creature, 5.0f, 0);
                                 }
                                 m_uiEventTimer = 30000;
+                                ++m_uiSubeventPhase;
                                 break;
                             case 13:
                                 if (Creature* pNaralex = m_instance->GetSingleCreatureFromStorage(NPC_NARALEX))
                                     pNaralex->ForcedDespawn(1000); // Despawn after some time
                                 m_creature->ForcedDespawn(1000);
                                 m_instance->DespawnAll(); // whole instance despawns
+                                m_uiEventTimer = 0;
                                 break;
                         }
                         break;
