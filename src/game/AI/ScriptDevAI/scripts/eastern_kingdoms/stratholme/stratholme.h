@@ -64,6 +64,7 @@ enum
     GO_PORT_GAUNTLET            = 175374,                   // Port from gauntlet to slaughter
     GO_PORT_SLAUGHTER           = 175373,                   // Port at slaughter
     GO_PORT_ELDERS              = 175377,                   // Port at elders square
+    GO_PORT_ELDERS_2            = 175372,                   // Second port at elders square
     GO_YSIDA_CAGE               = 181071,                   // Cage to open after baron event is done
     GO_PORT_TRAP_GATE_1         = 175351,                   // Portcullis used in the gate traps (rats trap)
     GO_PORT_TRAP_GATE_2         = 175350,                   // Scarlet side
@@ -247,6 +248,7 @@ class instance_stratholme : public ScriptedInstance
         bool StartSlaughterSquare();
         void DoSortZiggurats();
         void DoOpenSlaughterhouseDoor(bool open);
+        void DoOpenElderSquarePorts(bool open);
         void ThazudinAcolyteJustDied(Creature* creature);
 
         void DoSpawnScarletGuards(uint8 step, Player* summoner);

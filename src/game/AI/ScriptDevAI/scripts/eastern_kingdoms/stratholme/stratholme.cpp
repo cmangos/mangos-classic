@@ -82,6 +82,12 @@ void instance_stratholme::DoOpenSlaughterhouseDoor(bool open)
     }
 }
 
+void instance_stratholme::DoOpenElderSquarePorts(bool open)
+{
+    DoUseOpenableObject(GO_PORT_ELDERS, open);
+    DoUseOpenableObject(GO_PORT_ELDERS_2, open);
+}
+
 bool instance_stratholme::StartSlaughterSquare()
 {
     if (m_auiEncounter[TYPE_BARONESS] == SPECIAL && m_auiEncounter[TYPE_NERUB] == SPECIAL && m_auiEncounter[TYPE_PALLID] == SPECIAL)
@@ -194,6 +200,7 @@ void instance_stratholme::OnObjectCreate(GameObject* go)
                 go->SetGoState(GO_STATE_ACTIVE);
             break;
         case GO_PORT_ELDERS:
+        case GO_PORT_ELDERS_2:
         case GO_YSIDA_CAGE:
         case GO_PORT_TRAP_GATE_1:
         case GO_PORT_TRAP_GATE_2:
@@ -647,6 +654,12 @@ void instance_stratholme::OnCreatureEnterCombat(Creature* creature)
         case NPC_RAMSTEIN:          SetData(TYPE_RAMSTEIN, IN_PROGRESS); break;
         case NPC_BARON:             SetData(TYPE_BARON, IN_PROGRESS);    break;
 
+        case NPC_BARTHILAS:
+            // Lock the square only while Barthilas is fought there, not after the run
+            if (GetData(TYPE_BARTHILAS_RUN) == NOT_STARTED)
+                DoOpenElderSquarePorts(false);
+            break;
+
         case NPC_ABOM_BILE:
         case NPC_ABOM_VENOM:
             // Start Slaughterhouse Event
@@ -669,6 +682,7 @@ void instance_stratholme::OnCreatureEvade(Creature* creature)
         case NPC_MALEKI_THE_PALLID: SetData(TYPE_PALLID, FAIL);   break;
         case NPC_NERUBENKAN:        SetData(TYPE_NERUB, FAIL);    break;
         case NPC_BARON:             SetData(TYPE_BARON, FAIL);    break;
+        case NPC_BARTHILAS:         DoOpenElderSquarePorts(true); break;
 
         case NPC_RAMSTEIN:
             SetData(TYPE_RAMSTEIN, FAIL);
@@ -697,6 +711,7 @@ void instance_stratholme::OnCreatureDeath(Creature* creature)
         case NPC_NERUBENKAN:        SetData(TYPE_NERUB, DONE);    break;
         case NPC_RAMSTEIN:          SetData(TYPE_RAMSTEIN, DONE); break;
         case NPC_BARON:             SetData(TYPE_BARON, DONE);    break;
+        case NPC_BARTHILAS:         DoOpenElderSquarePorts(true); break;
 
         case NPC_AURIUS:
             DoScriptText(SAY_AURIUS_DEATH, creature);
