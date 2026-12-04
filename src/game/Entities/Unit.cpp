@@ -12150,13 +12150,15 @@ std::vector<Aura*> const& Unit::GetScriptedLocationAuras(AuraScriptLocation loca
     return m_scriptedLocations[location];
 }
 
-void Unit::AddComboPoints(Unit* target, int8 count)
+void Unit::AddComboPoints(Unit* target, int8 count, SpellEntry const* spellInfo /*= nullptr*/)
 {
     if (!count)
         return;
 
     // without combo points lost (duration checked in aura)
-    RemoveSpellsCausingAura(SPELL_AURA_RETAIN_COMBO_POINTS);
+    // the aura applied by the spell adding these points is kept: the caster is handled before the target
+    if (!spellInfo || !IsSpellHaveAura(spellInfo, SPELL_AURA_RETAIN_COMBO_POINTS))
+        RemoveSpellsCausingAura(SPELL_AURA_RETAIN_COMBO_POINTS);
 
     if (target->GetObjectGuid() == m_comboTargetGuid)
     {
