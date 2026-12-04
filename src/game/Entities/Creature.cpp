@@ -1969,6 +1969,11 @@ void Creature::SetDeathState(DeathState s)
         if (GetTemporaryFactionFlags() & TEMPFACTION_RESTORE_RESPAWN)
             ClearTemporaryFaction();
 
+        // A respawned creature stands with no emote state, unless
+        // ResetEntry, *addon or its script gives the spawn its own
+        SetStandState(UNIT_STAND_STATE_STAND);
+        HandleEmoteState(0);
+
         SetWalk(true, true);
         ResetEntry(true);
 
