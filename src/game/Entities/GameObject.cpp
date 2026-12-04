@@ -2110,12 +2110,13 @@ void GameObject::UpdateCollisionState() const
 
 void GameObject::UpdateModel()
 {
-    if (m_model && IsInWorld() && GetMap()->ContainsGameObjectModel(*m_model))
+    if (m_model && GetMap()->ContainsGameObjectModel(*m_model))
         GetMap()->RemoveGameObjectModel(*m_model);
     delete m_model;
 
     m_model = GameObjectModel::construct(this);
-    if (m_model)
+    // out of the world, the model is added to the map when the object enters it
+    if (m_model && IsInWorld())
         GetMap()->InsertGameObjectModel(*m_model);
 }
 
