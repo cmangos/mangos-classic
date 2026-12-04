@@ -21,25 +21,21 @@
 
 bool ChatHandler::HandlePetLevelLoyaltyCommand(char* args)
 {
-    if (!*args)
-        return false;
-
     Pet* pet = getSelectedPet();
-    if (!pet)
+    if (!pet || pet->getPetType() != HUNTER_PET)
+    {
+        SendSysMessage("You should select a hunter pet.");
+        SetSentErrorMessage(true);
         return false;
-
-    if (pet->getPetType() != HUNTER_PET)
-        return false;
+    }
 
     uint32 levelupCount;
     if (!ExtractOptUInt32(&args, levelupCount, 1))
         return false;
 
-    uint32 loyaltyLevel = pet->GetLoyaltyLevel();
-    for (; loyaltyLevel < BEST_FRIEND && levelupCount > 0; levelupCount--)
-    {
-        pet->ModifyLoyalty(pet->GetStartLoyaltyPoints(loyaltyLevel + 1));
-        ++loyaltyLevel;
-    }
+    for (; levelupCount > 0 && pet->GetLoyaltyLevel() < BEST_FRIEND; --levelupCount)
+        pet->IncreaseLoyaltyLevel();
+
+    PSendSysMessage("Loyalty level of %s is %u.", petLink(pet->GetName()).c_str(), pet->GetLoyaltyLevel());
     return true;
 }

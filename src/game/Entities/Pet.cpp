@@ -837,13 +837,20 @@ void Pet::ModifyLoyalty(int32 addvalue)
     }
     // level up
     else if (m_loyaltyPoints > int32(GetMaxLoyaltyPoints(loyaltylevel)) && m_xpRequiredForNextLoyaltyLevel <= 0)
-    {
-        ++loyaltylevel;
-        SetLoyaltyLevel(LoyaltyLevel(loyaltylevel));
-        m_loyaltyPoints = GetStartLoyaltyPoints(loyaltylevel);
-        SetTP(m_TrainingPoints + GetLevel());
-        SetRequiredXpForNextLoyaltyLevel();
-    }
+        IncreaseLoyaltyLevel();
+}
+
+void Pet::IncreaseLoyaltyLevel()
+{
+    uint32 loyaltylevel = GetLoyaltyLevel();
+    if (loyaltylevel >= BEST_FRIEND)
+        return;
+
+    ++loyaltylevel;
+    SetLoyaltyLevel(LoyaltyLevel(loyaltylevel));
+    m_loyaltyPoints = GetStartLoyaltyPoints(loyaltylevel);
+    SetTP(m_TrainingPoints + GetLevel());
+    SetRequiredXpForNextLoyaltyLevel();
 }
 
 void Pet::TickLoyaltyChange()
