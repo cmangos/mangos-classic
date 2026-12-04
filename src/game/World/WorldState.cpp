@@ -92,7 +92,7 @@ std::vector<std::pair<WorldStateID, uint32>> aqWorldStateTotalsMap =
     {WORLD_STATE_AQ_RUNECLOTH_BANDAGE_TOTAL, 200000},
 };
 
-WorldState::WorldState() : m_emeraldDragonsState(0xF), m_emeraldDragonsTimer(0), m_emeraldDragonsChosenPositions(4, 0)
+WorldState::WorldState() : m_emeraldDragonsState(0xF), m_emeraldDragonsRespawnTime(), m_emeraldDragonsChosenPositions(4, 0)
 {
     memset(m_loveIsInTheAirData.counters, 0, sizeof(LoveIsInTheAir));
 
@@ -122,8 +122,7 @@ void WorldState::Load()
             {
                 case SAVE_ID_EMERALD_DRAGONS:
                 {
-                    auto curTime = World::GetCurrentClockTime();
-                    uint64 respawnTime;
+                    uint64 respawnTime = 0;
                     if (data.size())
                     {
                         uint32 state = 0xF;
@@ -131,12 +130,10 @@ void WorldState::Load()
                         m_emeraldDragonsState = (uint8)state; // done so that it reads an int, not a char
                         for (uint32 i = 0; i < 4; ++i)
                             loadStream >> m_emeraldDragonsChosenPositions[i];
-                        if (respawnTime)
-                        {
-                            TimePoint respawnTimePoint = std::chrono::time_point_cast<std::chrono::milliseconds>(Clock::from_time_t(respawnTime));
-                            m_emeraldDragonsTimer = std::chrono::duration_cast<std::chrono::milliseconds>(respawnTimePoint - curTime).count();
-                        }
-                        else m_emeraldDragonsTimer = 0;
+                        // the respawn time only counts while all four dragons are dead
+                        if (respawnTime && m_emeraldDragonsState == 0xF)
+                            m_emeraldDragonsRespawnTime = std::chrono::time_point_cast<std::chrono::milliseconds>(Clock::from_time_t(respawnTime));
+                        else m_emeraldDragonsRespawnTime = TimePoint();
                     }
                     break;
                 }
@@ -219,7 +216,9 @@ void WorldState::Load()
         StartScourgeInvasion(false);
         HandleDefendedZones();
     }
-    RespawnEmeraldDragons();
+    // while the respawn time runs, all four dragons stay dead
+    if (m_emeraldDragonsRespawnTime == TimePoint())
+        RespawnEmeraldDragons();
 }
 
 void WorldState::Save(SaveIds saveId)
@@ -229,12 +228,8 @@ void WorldState::Save(SaveIds saveId)
         case SAVE_ID_EMERALD_DRAGONS:
         {
             uint64 time;
-            if (m_emeraldDragonsTimer)
-            {
-                auto curTime = World::GetCurrentClockTime();
-                auto respawnTime = std::chrono::milliseconds(m_emeraldDragonsTimer) + curTime;
-                time = uint64(Clock::to_time_t(respawnTime));
-            }
+            if (m_emeraldDragonsRespawnTime != TimePoint())
+                time = uint64(Clock::to_time_t(m_emeraldDragonsRespawnTime));
             else time = 0;
             std::string dragonsData = std::to_string(m_emeraldDragonsState) + " " + std::to_string(time);
             for (uint32 i = 0; i < 4; ++i)
@@ -473,7 +468,7 @@ void WorldState::HandleExternalEvent(uint32 eventId, uint32 param)
             }
             m_emeraldDragonsState |= 1 << bossId;
             if (m_emeraldDragonsState == 0xF)
-                m_emeraldDragonsTimer = 30 * HOUR * IN_MILLISECONDS;
+                m_emeraldDragonsRespawnTime = World::GetCurrentClockTime() + std::chrono::milliseconds(30 * HOUR * IN_MILLISECONDS);
             Save(SAVE_ID_EMERALD_DRAGONS); // save to DB right away
             break;
         }
@@ -491,14 +486,10 @@ void WorldState::Update(const uint32 diff)
 {
     std::lock_guard<std::mutex> guard(m_mutex);
 
-    if (m_emeraldDragonsTimer)
+    if (m_emeraldDragonsRespawnTime != TimePoint() && m_emeraldDragonsRespawnTime <= World::GetCurrentClockTime())
     {
-        if (m_emeraldDragonsTimer <= diff)
-        {
-            m_emeraldDragonsTimer = 0;
-            RespawnEmeraldDragons();
-        }
-        else m_emeraldDragonsTimer -= diff;
+        m_emeraldDragonsRespawnTime = TimePoint();
+        RespawnEmeraldDragons();
     }
 
     if (m_aqData.m_timer)

@@ -439,7 +439,7 @@ class WorldState
         void RespawnEmeraldDragons();
 
         uint8 m_emeraldDragonsState;
-        uint32 m_emeraldDragonsTimer;
+        TimePoint m_emeraldDragonsRespawnTime;
         std::vector<uint32> m_emeraldDragonsChosenPositions;
         AhnQirajData m_aqData;
         std::map<uint32, AQResources> m_aqWorldstateMapReverse;
