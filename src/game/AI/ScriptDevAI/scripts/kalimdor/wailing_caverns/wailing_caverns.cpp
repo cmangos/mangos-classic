@@ -144,8 +144,11 @@ void instance_wailing_caverns::DespawnAll()
     {
         if (Creature* creature = instance->GetCreature(guid))
         {
+            if (creature->GetCreatureType() == CREATURE_TYPE_CRITTER)
+                continue; // critters stay
+
             creature->SetRespawnDelay(1 * DAY);
-            creature->ForcedDespawn(1000);
+            creature->ForcedDespawn(1000, true); // corpses stay and keep their loot
         }
     }
 }
