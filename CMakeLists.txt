@@ -185,9 +185,8 @@ if(WIN32 AND NOT "$ENV{BOOST_ROOT}" STREQUAL "")
   set(BOOST_LIBRARYDIR "${BOOST_LIBRARYDIR};$ENV{BOOST_ROOT}\\stage")
 endif()
 
-# Be sure to search only static lib
+# Disable Boost auto-linking: find_package gives the libraries to link
 add_definitions(-DBOOST_ALL_NO_LIB)
-set(Boost_USE_STATIC_LIBS ON)
 set(Boost_NO_BOOST_CMAKE ON)   # should fix build for boost 1.71
 #set(Boost_DEBUG ON)
 

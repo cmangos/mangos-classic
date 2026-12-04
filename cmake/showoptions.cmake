@@ -91,6 +91,12 @@ else()
   message(STATUS "Link-time optimizations : No  (default)")
 endif()
 
+if(Boost_USE_STATIC_LIBS)
+  message(STATUS "Link Boost statically : Yes (default)")
+else()
+  message(STATUS "Link Boost statically : No")
+endif()
+
 message(STATUS "Target directory for dev binaries(DEV_BINARY_DIR) = ${DEV_BINARY_DIR}")
 
 # if(SQL)
