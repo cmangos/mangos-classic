@@ -209,7 +209,7 @@ void MotionMaster::DirectExpire(bool reset)
 
     MovementGenerator* curr = top();
     bool onlyRemoveOne = false; // this is an ugly hack and is indicative of a need for a rework
-    if (curr->GetMovementGeneratorType() == EFFECT_MOTION_TYPE)
+    if (curr->GetMovementGeneratorType() == EFFECT_MOTION_TYPE || curr->KeepsStoredOnExpire())
         onlyRemoveOne = true;
     pop();
 
@@ -258,7 +258,7 @@ void MotionMaster::DelayedExpire(bool reset)
         m_expList = new ExpireList();
 
     // also drop stored under top() targeted motions
-    while (!empty() && (top()->IsRemovedOnExpire()))
+    while (!curr->KeepsStoredOnExpire() && !empty() && (top()->IsRemovedOnExpire()))
     {
         MovementGenerator* temp = top();
         pop();

@@ -47,6 +47,9 @@ class DistractMovementGenerator : public IdleMovementGenerator
 
         MovementGeneratorType GetMovementGeneratorType() const override { return DISTRACT_MOTION_TYPE; }
 
+        // a distraction only pauses the movement under it
+        bool KeepsStoredOnExpire() const override { return true; }
+
     private:
         ShortTimeTracker m_timer;
 };

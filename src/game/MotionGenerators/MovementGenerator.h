@@ -59,6 +59,9 @@ class MovementGenerator
 
         virtual bool IsRemovedOnExpire() const { return false; }
 
+        // the movements stored under this one are kept when it expires and resume after it
+        virtual bool KeepsStoredOnExpire() const { return false; }
+
         // used for check from Update call is movegen still be active (top movement generator)
         // after some not safe for this calls
         bool IsActive(Unit& u);
