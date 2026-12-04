@@ -347,19 +347,27 @@ UPDATE spell_template SET AttributesServerside=AttributesServerside|0x00000008 W
 UPDATE `spell_template` SET AttributesServerside=AttributesServerside|0x00000008 WHERE `Id` IN (53,2589,2590,2591,6595,7159,8355,8721,11279,11280,11281,15582,15657,22416,24016,25300,26863); -- SPELL_ATTR_SS_FACING_BACK
 
 -- Bonus coeff fixes
-UPDATE spell_template SET EffectBonusCoefficient1=0.8 WHERE Id IN (1454,1455,1456,11687,11688,11689); -- Life Tap
+-- ranks below level 20 include the low level penalty, like the original coefficients
+UPDATE spell_template SET EffectBonusCoefficient1=0.8 WHERE Id IN (1456,11687,11688,11689); -- Life Tap
+UPDATE spell_template SET EffectBonusCoefficient1=0.38 WHERE Id IN (1454); -- Life Tap Rank 1 (level 6)
+UPDATE spell_template SET EffectBonusCoefficient1=0.68 WHERE Id IN (1455); -- Life Tap Rank 2 (level 16)
 UPDATE spell_template SET EffectBonusCoefficient1=0.1 WHERE Id IN (1463,8494,8495,10191,10192,10193); -- Mana Shield
 UPDATE spell_template SET EffectBonusCoefficient1=0.1 WHERE Id IN (6229,11739,11740,28610); -- Shadow Ward
 UPDATE spell_template SET EffectBonusCoefficient1=0.1 WHERE Id IN (8188,10582,10583,10584); -- Magma Totem Passive
-UPDATE spell_template SET EffectBonusCoefficient1=0.2142 WHERE Id IN (8443,8504,8505,11310,11311); -- Fire Nova Totem
+UPDATE spell_template SET EffectBonusCoefficient1=0.2142 WHERE Id IN (8504,8505,11310,11311); -- Fire Nova Totem
+UPDATE spell_template SET EffectBonusCoefficient1=0.14994 WHERE Id IN (8443); -- Fire Nova Totem Rank 1 (level 12)
 UPDATE spell_template SET EffectBonusCoefficient1=0.1 WHERE Id IN (8026,8028,8029,10445,16343,16344); -- Flametongue Weapon Proc
 UPDATE spell_template SET EffectBonusCoefficient1=0.96 WHERE Id IN (18220,18937,18938); -- Dark Pact
-UPDATE spell_template SET EffectBonusCoefficient1=1 WHERE Id IN (25997); -- Eye for an Eye
-UPDATE spell_template SET EffectBonusCoefficient1=0.1 WHERE Id IN (17,592,600,3747,6065,6066,10898,10899,10900,10901); -- Power Word: Shield
+UPDATE spell_template SET EffectBonusCoefficient1=0.2875 WHERE Id IN (25997); -- Eye for an Eye (level 1)
+UPDATE spell_template SET EffectBonusCoefficient1=0.1 WHERE Id IN (3747,6065,6066,10898,10899,10900,10901); -- Power Word: Shield
+UPDATE spell_template SET EffectBonusCoefficient1=0.0475 WHERE Id IN (17); -- Power Word: Shield Rank 1 (level 6)
+UPDATE spell_template SET EffectBonusCoefficient1=0.07 WHERE Id IN (592); -- Power Word: Shield Rank 2 (level 12)
+UPDATE spell_template SET EffectBonusCoefficient1=0.0925 WHERE Id IN (600); -- Power Word: Shield Rank 3 (level 18)
 UPDATE spell_template SET EffectBonusCoefficient1=0.1 WHERE Id IN (543,8457,8458,10223,10225); -- Fire Ward
 UPDATE spell_template SET EffectBonusCoefficient1=0.1 WHERE Id IN (6143,8461,8462,10177,28609); -- Frost Ward
 UPDATE spell_template SET EffectBonusCoefficient1=0.1 WHERE Id IN (11426,13031,13032,13033); -- Ice Barrier
-UPDATE spell_template SET EffectBonusCoefficient1=0.4485 WHERE Id IN (755,3698,3699,3700,11693,11694,11695); -- Health Funnel
+UPDATE spell_template SET EffectBonusCoefficient1=0.4485 WHERE Id IN (3698,3699,3700,11693,11694,11695); -- Health Funnel
+UPDATE spell_template SET EffectBonusCoefficient1=0.31395 WHERE Id IN (755); -- Health Funnel Rank 1 (level 12)
 UPDATE spell_template SET EffectBonusCoefficient1=0.33 WHERE Id IN (7001,27873,27874); -- Lightwell Renew
 
 UPDATE spell_template SET EffectBonusCoefficientFromAP1=0.03 WHERE Id IN (703,8631,8632,8633,11289,11290); -- Garrote

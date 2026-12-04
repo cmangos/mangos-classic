@@ -6089,8 +6089,8 @@ uint32 Aura::CalculateAuraEffectValue(Unit* caster, Unit* target, SpellEntry con
             float DoneActualBenefit = 0.0f;
             if (spellProto->effectBonusCoefficient[effIdx] > 0)
             {
+                // the table coefficient already includes the penalty of spells below level 20
                 DoneActualBenefit = caster->SpellBaseHealingBonusDone(GetSpellSchoolMask(spellProto)) * spellProto->effectBonusCoefficient[effIdx];
-                DoneActualBenefit *= caster->CalculateLevelPenalty(spellProto);
 
                 value += (int32)DoneActualBenefit;
             }

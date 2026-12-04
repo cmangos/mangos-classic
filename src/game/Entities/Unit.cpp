@@ -7046,7 +7046,8 @@ int32 Unit::SpellBonusWithCoeffs(SpellEntry const* spellProto, SpellEffectIndex 
 
     if (benefit)
     {
-        float LvlPenalty = CalculateLevelPenalty(spellProto);
+        // table coefficients already include the penalty of spells below level 20
+        float LvlPenalty = spellProto->effectBonusCoefficient[effectIndex] > 0 ? 1.0f : CalculateLevelPenalty(spellProto);
 
         // Spellmod SpellDamage
         if (coeff) // If something has 0 coeff to begin with, do not add spellmod
