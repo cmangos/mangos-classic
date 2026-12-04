@@ -710,7 +710,7 @@ struct npc_feero_ironhandAI : public npc_escortAI
     {
         --m_uiCreaturesCount;
 
-        if (!m_uiCreaturesCount)
+        if (!m_uiCreaturesCount && m_creature->IsAlive())
         {
             switch (pSummoned->GetEntry())
             {
