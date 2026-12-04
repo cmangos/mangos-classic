@@ -4351,8 +4351,10 @@ bool ChatHandler::HandleLookupAccountEmailCommand(char* args)
 
     std::string email = emailStr;
     LoginDatabase.escape_string(email);
-    //                                              0              1         2   3        4
-    auto queryResult = LoginDatabase.PQuery("SELECT distinct a.id, username, ip, gmlevel, expansion FROM account a join account_logons b on (a.id = b.accountId) WHERE a.email " _LIKE_ " " _CONCAT3_("'%%'", "'%s'", "'%%'") " ORDER BY loginTime DESC LIMIT %u", email.c_str(), accountsLimit);
+    //                                              0     1         2   3        4
+    auto queryResult = LoginDatabase.PQuery("SELECT a.id, username, ip, gmlevel, expansion FROM account a "
+                                            "JOIN (SELECT accountId, MAX(id) AS lastId FROM account_logons GROUP BY accountId) l ON l.accountId = a.id "
+                                            "JOIN account_logons b ON b.id = l.lastId WHERE a.email " _LIKE_ " " _CONCAT3_("'%%'", "'%s'", "'%%'") " ORDER BY l.lastId DESC LIMIT %u", email.c_str(), accountsLimit);
 
     return ShowAccountListHelper(std::move(queryResult), &accountsLimit);
 }
@@ -4370,8 +4372,10 @@ bool ChatHandler::HandleLookupAccountIpCommand(char* args)
     std::string ip = ipStr;
     LoginDatabase.escape_string(ip);
 
-    //                                              0              1         2   3        4
-    auto queryResult = LoginDatabase.PQuery("SELECT distinct a.id, username, ip, gmlevel, expansion FROM account a join account_logons b on(a.id = b.accountId) WHERE ip " _LIKE_ " " _CONCAT3_("'%%'", "'%s'", "'%%'") " ORDER BY loginTime DESC limit %u", ip.c_str(), accountsLimit);
+    //                                              0     1         2   3        4
+    auto queryResult = LoginDatabase.PQuery("SELECT a.id, username, ip, gmlevel, expansion FROM account a "
+                                            "JOIN (SELECT accountId, ip, MAX(id) AS lastId FROM account_logons WHERE ip " _LIKE_ " " _CONCAT3_("'%%'", "'%s'", "'%%'") " GROUP BY accountId, ip) l ON l.accountId = a.id "
+                                            "ORDER BY l.lastId DESC LIMIT %u", ip.c_str(), accountsLimit);
 
     return ShowAccountListHelper(std::move(queryResult), &accountsLimit);
 }
@@ -4391,8 +4395,10 @@ bool ChatHandler::HandleLookupAccountNameCommand(char* args)
         return false;
 
     LoginDatabase.escape_string(account);
-    //                                              0              1         2   3        4
-    auto queryResult = LoginDatabase.PQuery("SELECT distinct a.id, username, ip, gmlevel, expansion FROM account a join account_logons b on (a.id=b.accountId) WHERE username " _LIKE_ " " _CONCAT3_("'%%'", "'%s'", "'%%'") " ORDER BY loginTime DESC limit %u", account.c_str(), accountsLimit);
+    //                                              0     1         2   3        4
+    auto queryResult = LoginDatabase.PQuery("SELECT a.id, username, ip, gmlevel, expansion FROM account a "
+                                            "JOIN (SELECT accountId, MAX(id) AS lastId FROM account_logons GROUP BY accountId) l ON l.accountId = a.id "
+                                            "JOIN account_logons b ON b.id = l.lastId WHERE username " _LIKE_ " " _CONCAT3_("'%%'", "'%s'", "'%%'") " ORDER BY l.lastId DESC LIMIT %u", account.c_str(), accountsLimit);
 
     return ShowAccountListHelper(std::move(queryResult), &accountsLimit);
 }
@@ -4400,7 +4406,9 @@ bool ChatHandler::HandleLookupAccountNameCommand(char* args)
 bool ChatHandler::HandleLookupAccountAllCommand(char *)
 {
     uint32 accountsLimit = 1000;
-    auto queryResult = LoginDatabase.PQuery("SELECT distinct a.id, username, ip, gmlevel, expansion FROM account a join account_logons b on (a.id=b.accountId) ORDER BY loginTime DESC limit %u", accountsLimit);
+    auto queryResult = LoginDatabase.PQuery("SELECT a.id, username, ip, gmlevel, expansion FROM account a "
+                                            "JOIN (SELECT accountId, MAX(id) AS lastId FROM account_logons GROUP BY accountId) l ON l.accountId = a.id "
+                                            "JOIN account_logons b ON b.id = l.lastId ORDER BY l.lastId DESC LIMIT %u", accountsLimit);
 
     return ShowAccountListHelper(std::move(queryResult), &accountsLimit);
 }
@@ -4468,7 +4476,9 @@ bool ChatHandler::HandleLookupPlayerIpCommand(char* args)
     std::string ip = ipStr;
     LoginDatabase.escape_string(ip);
 
-    auto queryResult = LoginDatabase.PQuery("SELECT distinct a.id, a.username, a.email FROM account a join account_logons b on (a.id = b.accountId) WHERE b.ip " _LIKE_ " " _CONCAT3_("'%%'", "'%s'", "'%%'") " ORDER BY loginTime DESC", ip.c_str());
+    auto queryResult = LoginDatabase.PQuery("SELECT a.id, a.username, a.email FROM account a "
+                                            "JOIN (SELECT accountId, MAX(id) AS lastId FROM account_logons WHERE ip " _LIKE_ " " _CONCAT3_("'%%'", "'%s'", "'%%'") " GROUP BY accountId) l ON l.accountId = a.id "
+                                            "ORDER BY l.lastId DESC", ip.c_str());
 
     return LookupPlayerSearchCommand(std::move(queryResult), &playersLimit);
 }
