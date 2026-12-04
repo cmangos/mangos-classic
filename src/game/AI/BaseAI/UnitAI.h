@@ -41,6 +41,7 @@ struct CreatureSpellListTargeting;
 struct CreatureSpellList;
 
 #define TIME_INTERVAL_LOOK   5000
+#define TIME_INTERVAL_STEALTH_ALERT 15000
 #define VISIBILITY_RANGE    10000
 #define DISTANCING_CONSTANT 1.f
 
@@ -436,6 +437,7 @@ class UnitAI : public CombatActions
         void CheckForHelp(Unit* /*who*/, Unit* /*me*/, float /*dist*/);
         void DetectOrAttack(Unit* who);
         bool CanTriggerStealthAlert(Unit* who, float attackRadius) const;
+        bool IsBeyondStealthDetection(Unit* who) const;
 
         virtual void HandleMovementOnAttackStart(Unit* victim, bool targetChange) const;
 
@@ -593,6 +595,7 @@ class UnitAI : public CombatActions
 
         // How far a creature can detect in MoveInLineOfSight
         float m_visibilityDistance;
+        TimePoint m_lastStealthAlertTime;
 
         bool m_combatMovementStarted;
 
