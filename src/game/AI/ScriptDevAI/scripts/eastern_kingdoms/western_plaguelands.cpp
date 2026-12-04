@@ -309,10 +309,6 @@ struct npc_taelan_fordringAI: public npc_escortAI, private DialogueHelper
 
     void JustRespawned() override
     {
-        // the root of the scripted death in EnterEvadeMode outlives the despawn:
-        // clear it before the respawned creature is sent to clients
-        m_creature->m_movementInfo.RemoveMovementFlag(MOVEFLAG_ROOT);
-
         m_scarletComplete = false;
         m_fightStarted = false;
         m_taelanDead = false;
