@@ -234,11 +234,23 @@ namespace MMAP
     /**************************************************************************/
     std::set<uint32>& MapBuilder::getTileList(uint32 mapID)
     {
-        TileList::iterator itr = m_tiles.find(mapID);
-        if (itr != m_tiles.end())
-            return (*itr).second;
+        std::set<uint32>& tiles = m_tiles[mapID];
 
-        return m_tiles.emplace(mapID, std::set<uint32>{}).first->second;
+        // maps which don't have tiles use all tiles within their model bounds, so a single
+        // tile build gets the same navmesh params (tile count, origin) as a whole map build
+        if (!tiles.size())
+        {
+            // convert coord bounds to grid bounds
+            uint32 minX, minY, maxX, maxY;
+            getGridBounds(mapID, minX, minY, maxX, maxY);
+
+            // add all tiles within bounds to tile list.
+            for (uint32 i = minX; i <= maxX; ++i)
+                for (uint32 j = minY; j <= maxY; ++j)
+                    tiles.insert(StaticMapTree::packTileID(i, j));
+        }
+
+        return tiles;
     }
 
     /**************************************************************************/
@@ -562,19 +574,6 @@ namespace MMAP
         printf("Building map %03u:                                    \n", mapID);
 
         std::set<uint32>& tiles = getTileList(mapID);
-
-        // make sure we process maps which don't have tiles
-        if (!tiles.size())
-        {
-            // convert coord bounds to grid bounds
-            uint32 minX, minY, maxX, maxY;
-            getGridBounds(mapID, minX, minY, maxX, maxY);
-
-            // add all tiles within bounds to tile list.
-            for (uint32 i = minX; i <= maxX; ++i)
-                for (uint32 j = minY; j <= maxY; ++j)
-                    tiles.insert(StaticMapTree::packTileID(i, j));
-        }
 
         if (!tiles.size())
             return;
