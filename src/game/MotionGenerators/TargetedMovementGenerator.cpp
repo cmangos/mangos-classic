@@ -689,9 +689,9 @@ bool ChaseMovementGenerator::IsReachablePositionToTarget(Unit& owner, float x, f
             if (!target.IsFalling())
                 return false;
         }
-        else if (this->i_target->IsFlying() && !owner.CanFly())
+        else if (!owner.CanFly() && !target.IsFalling())
         {
-            // if npc cant fly and target flies too high up, need to evade
+            // if npc cant fly and this position is too far below or above the target, need to evade
             if (std::max(std::fabs(target.GetPositionZ() - z) - owner.GetCombatReach() - target.GetCombatReach(), float(0))  > CREATURE_Z_ATTACK_RANGE_MELEE)
                 return false;
         }
