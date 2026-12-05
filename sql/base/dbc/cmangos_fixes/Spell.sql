@@ -400,3 +400,5 @@ UPDATE spell_template SET AttributesEx=AttributesEx|0x00000800 WHERE Id IN(12579
 -- was 4 (poison) - and source has immunity to it - so it prevents itself with applying aura - had to remove it.
 UPDATE spell_template SET Dispel = 0 WHERE id = 14108;
 
+-- Berserking: the dummy effect sets the haste from the caster's health, the die only gives the tooltip range
+UPDATE spell_template SET EffectDieSides1=1 WHERE Id=26635;
