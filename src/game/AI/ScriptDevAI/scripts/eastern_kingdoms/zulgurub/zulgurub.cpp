@@ -79,6 +79,9 @@ void instance_zulgurub::OnObjectCreate(GameObject* go)
     switch (go->GetEntry())
     {
         case GO_GONG_OF_BETHEKK:
+            if (m_auiEncounter[TYPE_ARLOKK] == IN_PROGRESS || m_auiEncounter[TYPE_ARLOKK] == DONE)
+                go->SetFlag(GAMEOBJECT_FLAGS, GO_FLAG_NO_INTERACT);
+            break;
         case GO_FORCEFIELD:
             break;
         case GO_SPIDER_EGG:
@@ -124,17 +127,10 @@ void instance_zulgurub::SetData(uint32 type, uint32 data)
             else if (data == IN_PROGRESS)
                 DoUseOpenableObject(GO_FORCEFIELD, false);
 
+            DoToggleGameObjectFlags(GO_GONG_OF_BETHEKK, GO_FLAG_NO_INTERACT, data == IN_PROGRESS || data == DONE);
+
             if (data == DONE)
                 RemoveHakkarPowerStack();
-            if (data == FAIL)
-            {
-                // Note: this gameobject should change flags - currently it despawns which isn't correct
-                if (GameObject* pGong = GetSingleGameObjectFromStorage(GO_GONG_OF_BETHEKK))
-                {
-                    pGong->SetRespawnTime(2 * DAY);
-                    pGong->Respawn();
-                }
-            }
             break;
         case TYPE_OHGAN:
             // Note: SPECIAL instance data is set via ACID!
