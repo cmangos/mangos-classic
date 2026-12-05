@@ -920,8 +920,7 @@ void BattleGroundAV::Reset()
 // Handle battleground yells
 void BattleGroundAV::DoSendYellToTeam(PvpTeamIndex teamIdx, int32 textId, uint8 nodeId, bool useNode /*= true*/, int32 mineLangId /*= 0*/)
 {
-    // Get the specific herald for each team
-    Creature* pHerald = GetSingleCreatureFromStorage(teamIdx == TEAM_INDEX_ALLIANCE ? BG_AV_NPC_STORMPIKE_HERALD : BG_AV_NPC_FROSTWOLF_HERALD);
+    Creature* pHerald = GetSingleCreatureFromStorage(BG_AV_NPC_HERALD);
     if (!pHerald)
         return;
 
