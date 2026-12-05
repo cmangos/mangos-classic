@@ -79,7 +79,8 @@ void ScriptedPetAI::UpdateAI(const uint32 diff)
     }
     else if (m_creature->GetCharmInfo())
     {
-        if (m_creature->IsInCombat())
+        // leave combat only once nothing attacks the pet or holds it on a threat list
+        if (m_creature->IsInCombat() && m_creature->getAttackers().empty() && m_creature->getHostileRefManager().isEmpty())
             m_creature->CombatStop(true, true);
 
         Unit* owner = m_creature->GetMaster();
