@@ -126,6 +126,9 @@ void FollowerAI::EnterEvadeMode()
             m_creature->GetCombatStartPosition(pos);
             m_creature->GetMotionMaster()->MovePoint(POINT_COMBAT_START, pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ());
         }
+
+        // a follower never runs home, which clears it: its next fight records its own start
+        m_creature->SetCombatStartPosition(Position());
     }
     else
     {
