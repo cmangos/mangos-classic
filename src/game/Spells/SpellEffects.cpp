@@ -535,7 +535,7 @@ void Spell::EffectDummy(SpellEffectIndex eff_idx)
                         else if (roll < 90)                     // Summon Felhund minion (5% chance)
                             m_caster->CastSpell(m_caster, 14642, TRIGGERED_OLD_TRIGGERED, GetCastItem());
                         else if (roll < 97)                     // Polymorph (7% to target, 10% chance total)
-                            m_caster->CastSpell(unitTarget, 14621, TRIGGERED_OLD_TRIGGERED, GetCastItem());
+                            m_caster->CastSpell(unitTarget, 15534, TRIGGERED_OLD_TRIGGERED, GetCastItem());
                         else                                    // Polymorph (3% to self, backfire, 10% chance total)
                             m_caster->CastSpell(m_caster, 14621, TRIGGERED_OLD_TRIGGERED, GetCastItem());
                     }
