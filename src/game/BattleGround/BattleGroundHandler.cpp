@@ -286,11 +286,9 @@ void WorldSession::HandleBattleGroundPlayerPositionsOpcode(WorldPacket& /*recv_d
             }
             data.put<uint32>(countPos, count);
 
-            Player* flagCarrier;
-            if (_player->GetTeam() == ALLIANCE)
-                flagCarrier = sObjectMgr.GetPlayer(static_cast<BattleGroundWS*>(bg)->GetFlagCarrierGuid(TEAM_INDEX_ALLIANCE));
-            else
-                flagCarrier = sObjectMgr.GetPlayer(static_cast<BattleGroundWS*>(bg)->GetFlagCarrierGuid(TEAM_INDEX_HORDE));
+            // the client shows a single carrier: its teammate who holds the enemy flag
+            PvpTeamIndex enemyTeamIdx = BattleGround::GetOtherTeamIndex(GetTeamIndexByTeamId(_player->GetTeam()));
+            Player* flagCarrier = sObjectMgr.GetPlayer(static_cast<BattleGroundWS*>(bg)->GetFlagCarrierGuid(enemyTeamIdx));
 
             data << uint8(flagCarrier ? 1 : 0);
 
