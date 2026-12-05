@@ -1437,7 +1437,8 @@ Visibility.AIRelocationNotifyDelay = 1000
 #    SkillChance.Yellow
 #    SkillChance.Green
 #    SkillChance.Grey
-#        Skill chance values (0..100)
+#        Skill chance values (0..100) of the gathering skills (herbalism, mining, skinning, lockpicking)
+#        Crafting skills do not use them: 100 up to the yellow level of the recipe, then down to 0 at its grey level
 #        Default: 100-75-25-0
 #
 #    SkillChance.MiningSteps

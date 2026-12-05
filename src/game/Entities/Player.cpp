@@ -5182,6 +5182,16 @@ inline int SkillGainChance(uint32 SkillValue, uint32 GrayLevel, uint32 GreenLeve
     return sWorld.getConfig(CONFIG_UINT32_SKILL_CHANCE_ORANGE) * 10;
 }
 
+// 100% up to the yellow level of the recipe, then down linearly to 0% at its grey level
+inline int CraftSkillGainChance(uint32 SkillValue, uint32 GrayLevel, uint32 YellowLevel)
+{
+    if (SkillValue >= GrayLevel)
+        return 0;
+    if (SkillValue <= YellowLevel)
+        return 1000;
+    return (GrayLevel - SkillValue) * 1000 / (GrayLevel - YellowLevel);
+}
+
 bool Player::UpdateCraftSkill(uint32 spellid)
 {
     DEBUG_LOG("UpdateCraftSkill spellid %d", spellid);
@@ -5197,9 +5207,8 @@ bool Player::UpdateCraftSkill(uint32 spellid)
 
             uint32 craft_skill_gain = sWorld.getConfig(CONFIG_UINT32_SKILL_GAIN_CRAFTING);
 
-            return UpdateSkillPro(skill->skillId, SkillGainChance(SkillValue,
+            return UpdateSkillPro(skill->skillId, CraftSkillGainChance(SkillValue,
                                   skill->max_value,
-                                  (skill->max_value + skill->min_value) / 2,
                                   skill->min_value),
                                   craft_skill_gain);
         }
