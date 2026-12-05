@@ -62,8 +62,6 @@ void BattleGroundAV::HandleKillUnit(Creature* creature, Player* killer)
             RewardReputationToTeam(BG_AV_FACTION_ID_FROSTWOLF, m_repBoss, HORDE);
             RewardHonorToTeam(GetBonusHonorFromKill(BG_AV_KILL_BOSS), HORDE);
 
-            DoSendYellToTeam(TEAM_INDEX_ALLIANCE, LANG_BG_AV_A_GENERAL_DEAD, 0);
-
             EndBattleGround(HORDE);
             break;
         }
@@ -74,8 +72,6 @@ void BattleGroundAV::HandleKillUnit(Creature* creature, Player* killer)
 
             RewardReputationToTeam(BG_AV_FACTION_ID_STORMPIKE, m_repBoss, ALLIANCE);
             RewardHonorToTeam(GetBonusHonorFromKill(BG_AV_KILL_BOSS), ALLIANCE);
-
-            DoSendYellToTeam(TEAM_INDEX_HORDE, LANG_BG_AV_H_GENERAL_DEAD, 0);
 
             EndBattleGround(ALLIANCE);
             break;
