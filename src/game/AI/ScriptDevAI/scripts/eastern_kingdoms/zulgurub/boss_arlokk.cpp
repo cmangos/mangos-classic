@@ -46,7 +46,7 @@ enum
     SPELL_TRASH                 = 3391,
     SPELL_WHIRLWIND             = 24236,
     SPELL_PANTHER_TRANSFORM     = 24190,
-    SPELL_SUMMON_ZULIAN_PROWLERS = 24247,
+    SPELL_SUMMON_ZULIAN_PROWLER = 24246,
     SPELL_HATE_TO_ZERO          = 20538,
 
     SPELL_VANISH_TELEPORT       = 24228,
@@ -67,6 +67,7 @@ enum ArlokkActions
     ARLOKK_ACTION_MAX,
     ARLOKK_INVIS_SELECT,
     ARLOKK_INVIS_TIMER,
+    ARLOKK_SUMMON_PROWLERS,
 };
 
 struct boss_arlokkAI : public CombatAI
@@ -87,6 +88,14 @@ struct boss_arlokkAI : public CombatAI
             SetCombatMovement(true, true);
             SetMeleeEnabled(true);
         });
+        AddCustomAction(ARLOKK_SUMMON_PROWLERS, true, [&]()
+        {
+            if (Creature* trigger = m_creature->GetMap()->GetCreature(m_leftTriggerGuid))
+                trigger->CastSpell(nullptr, SPELL_SUMMON_ZULIAN_PROWLER, TRIGGERED_NONE);
+            if (Creature* trigger = m_creature->GetMap()->GetCreature(m_rightTriggerGuid))
+                trigger->CastSpell(nullptr, SPELL_SUMMON_ZULIAN_PROWLER, TRIGGERED_NONE);
+            ResetTimer(ARLOKK_SUMMON_PROWLERS, 5000);
+        }, TIMER_COMBAT_COMBAT);
     }
 
     instance_zulgurub* m_instance;
@@ -114,16 +123,11 @@ struct boss_arlokkAI : public CombatAI
         DoScriptText(SAY_AGGRO, m_creature);
 
         if (Creature* trigger = m_instance->SelectRandomPantherTrigger(true))
-        {
             m_leftTriggerGuid = trigger->GetObjectGuid();
-            trigger->CastSpell(trigger, SPELL_SUMMON_ZULIAN_PROWLERS, TRIGGERED_NONE);
-        }
-
         if (Creature* trigger = m_instance->SelectRandomPantherTrigger(false))
-        {
             m_rightTriggerGuid = trigger->GetObjectGuid();
-            trigger->CastSpell(trigger, SPELL_SUMMON_ZULIAN_PROWLERS, TRIGGERED_NONE);
-        }
+
+        ResetTimer(ARLOKK_SUMMON_PROWLERS, 5000);
     }
 
     void JustReachedHome() override
@@ -134,7 +138,7 @@ struct boss_arlokkAI : public CombatAI
         // we should be summoned, so despawn
         m_creature->ForcedDespawn();
 
-        DoStopZulianProwlers();
+        DisableTimer(ARLOKK_SUMMON_PROWLERS);
 
         m_creature->SetSpellList(SPELL_LIST_PHASE_1);
     }
@@ -146,20 +150,10 @@ struct boss_arlokkAI : public CombatAI
         if (m_creature->GetVisibility() != VISIBILITY_ON)
             m_creature->SetVisibility(VISIBILITY_ON);
 
-        DoStopZulianProwlers();
+        DisableTimer(ARLOKK_SUMMON_PROWLERS);
 
         if (m_instance)
             m_instance->SetData(TYPE_ARLOKK, DONE);
-    }
-
-    // Wrapper to despawn the zulian panthers on evade / death
-    void DoStopZulianProwlers()
-    {
-        // Stop summoning Zulian prowlers
-        if (Creature* trigger = m_creature->GetMap()->GetCreature(m_leftTriggerGuid))
-            trigger->RemoveAurasDueToSpell(SPELL_SUMMON_ZULIAN_PROWLERS);
-        if (Creature* trigger = m_creature->GetMap()->GetCreature(m_rightTriggerGuid))
-            trigger->RemoveAurasDueToSpell(SPELL_SUMMON_ZULIAN_PROWLERS);
     }
 
     void ReceiveAIEvent(AIEventType eventType, Unit* /*sender*/, Unit* /*invoker*/, uint32 /*miscValue*/) override
