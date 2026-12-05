@@ -1987,6 +1987,7 @@ void Creature::SetDeathState(DeathState s)
         ResetEntry(true);
 
         m_killer = ObjectGuid();
+        SetCombatStartPosition(Position());
 
         ResetSpellHitCounter();
 
