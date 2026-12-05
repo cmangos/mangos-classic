@@ -479,6 +479,8 @@ bool WaypointMovementGenerator<Creature>::Update(Creature& creature, const uint3
             if (creature.movespline->Finalized())
             {
                 // we arrived to a node either by movespline finalized or node reached while creature continue to move
+                // the spline ended on the node: the creature is stopped while the node scripts and the AI run
+                creature.clearUnitState(UNIT_STAT_ROAMING_MOVE);
                 OnArrived(creature);                    // fire script events
                 if (!Stopped(creature))                 // check if not stopped in OnArrived
                     SendNextWayPointPath(creature);     // restart movement
