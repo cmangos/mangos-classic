@@ -16176,6 +16176,8 @@ void Player::_SaveQuestStatus()
 
     static SqlStatementID updateQuestStatus ;
 
+    static SqlStatementID deleteQuestStatus ;
+
     // we don't need transactions here.
     for (auto& mQuestStatu : mQuestStatus)
     {
@@ -16207,8 +16209,14 @@ void Player::_SaveQuestStatus()
             case QUEST_CHANGED :
             {
                 Quest const* quest = sObjectMgr.GetQuestTemplate(mQuestStatu.first);
+                // an auto-complete quest is stored only while rewarded: its row is deleted, and inserted again if the quest is rewarded
                 if (quest->IsAutoComplete() && !questStatus.m_rewarded)
+                {
+                    SqlStatement stmt = CharacterDatabase.CreateStatement(deleteQuestStatus, "DELETE FROM character_queststatus WHERE guid = ? AND quest = ?");
+                    stmt.PExecute(GetGUIDLow(), mQuestStatu.first);
+                    questStatus.uState = QUEST_NEW;
                     continue;
+                }
 
                 SqlStatement stmt = CharacterDatabase.CreateStatement(updateQuestStatus, "UPDATE character_queststatus SET status = ?,rewarded = ?,explored = ?,timer = ?,"
                                     "mobcount1 = ?,mobcount2 = ?,mobcount3 = ?,mobcount4 = ?,itemcount1 = ?,itemcount2 = ?,itemcount3 = ?,itemcount4 = ?  WHERE guid = ? AND quest = ?");
