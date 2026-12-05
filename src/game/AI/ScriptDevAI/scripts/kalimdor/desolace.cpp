@@ -242,6 +242,9 @@ bool GossipHello_npc_aged_dying_ancient_kodo(Player* pPlayer, Creature* pCreatur
 
 enum
 {
+    SAY_DALINDA_START           = 2143,
+    SAY_DALINDA_COMPLETE        = 2144,
+
     QUEST_RETURN_TO_VAHLARRIEL  = 1440,
 };
 
@@ -258,6 +261,7 @@ struct npc_dalinda_malemAI : public npc_escortAI
     void JustStartedEscort() override
     {
         m_creature->SetStandState(UNIT_STAND_STATE_STAND);
+        DoBroadcastText(SAY_DALINDA_START, m_creature, GetPlayerForEscort());
     }
 
     void WaypointReached(uint32 uiPointId) override
@@ -265,7 +269,10 @@ struct npc_dalinda_malemAI : public npc_escortAI
         if (uiPointId == 18)
         {
             if (Player* pPlayer = GetPlayerForEscort())
+            {
+                DoBroadcastText(SAY_DALINDA_COMPLETE, m_creature, pPlayer);
                 pPlayer->RewardPlayerAndGroupAtEventExplored(QUEST_RETURN_TO_VAHLARRIEL, m_creature);
+            }
         }
     }
 };
