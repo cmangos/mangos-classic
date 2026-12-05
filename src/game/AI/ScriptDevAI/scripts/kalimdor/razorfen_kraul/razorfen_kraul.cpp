@@ -174,6 +174,7 @@ struct npc_snufflenose_gopherAI : public ScriptedPetAI
     void Reset() override
     {
         m_bIsMovementActive  = false;
+        SetReactState(REACT_PASSIVE);
     }
 
     void MovementInform(uint32 uiMoveType, uint32 uiPointId) override
