@@ -560,7 +560,9 @@ void PathFinder::BuildPolyPath(const Vector3& startPos, const Vector3& endPos)
         }
     }
 
-    if (startPolyFound && endPolyFound)
+    // a straight line always needs the raycast below: the old poly-path may go around a gap or a ledge
+    // that the straight line from start to end would cross
+    if (startPolyFound && endPolyFound && !m_straightLine)
     {
         DEBUG_FILTER_LOG(LOG_FILTER_PATHFINDING, "++ BuildPolyPath :: (startPolyFound && endPolyFound)\n");
 
