@@ -1194,6 +1194,7 @@ struct npc_marshal_windsorAI : public npc_escortAI
             case 7:
                 if (Player* pPlayer = GetPlayerForEscort())
                     DoScriptText(SAY_WINDSOR_CELL_DUGHAL_1, m_creature, pPlayer);
+                SetEscortPaused(true);
                 if (m_pInstance)
                 {
                     if (Creature* pDughal = m_pInstance->GetSingleCreatureFromStorage(NPC_DUGHAL))
@@ -1203,7 +1204,6 @@ struct npc_marshal_windsorAI : public npc_escortAI
                     }
                 }
                 ++m_uiEventPhase;
-                SetEscortPaused(true);
                 break;
             case 9:
                 if (Player* pPlayer = GetPlayerForEscort())
@@ -1249,6 +1249,7 @@ struct npc_marshal_windsorAI : public npc_escortAI
                     m_creature->SetFacingToObject(pPlayer);
                 break;
             case 30:
+                SetEscortPaused(true);
                 if (m_pInstance)
                 {
                     if (Creature* pJaz = m_pInstance->GetSingleCreatureFromStorage(NPC_JAZ))
@@ -1256,12 +1257,12 @@ struct npc_marshal_windsorAI : public npc_escortAI
                 }
                 DoScriptText(SAY_WINDSOR_CELL_JAZ_1, m_creature);
                 ++m_uiEventPhase;
-                SetEscortPaused(true);
                 break;
             case 32:
                 DoScriptText(SAY_WINDSOR_CELL_JAZ_2, m_creature);
                 break;
             case 35:
+                SetEscortPaused(true);
                 if (m_pInstance)
                 {
                     if (Creature* pShill = m_pInstance->GetSingleCreatureFromStorage(NPC_SHILL))
@@ -1269,7 +1270,6 @@ struct npc_marshal_windsorAI : public npc_escortAI
                 }
                 DoScriptText(SAY_WINDSOR_CELL_SHILL_1, m_creature);
                 ++m_uiEventPhase;
-                SetEscortPaused(true);
                 break;
             case 37:
                 DoScriptText(SAY_WINDSOR_CELL_SHILL_2, m_creature);
@@ -1278,6 +1278,7 @@ struct npc_marshal_windsorAI : public npc_escortAI
                 DoScriptText(SAY_WINDSOR_CELL_SHILL_3, m_creature);
                 break;
             case 45:
+                SetEscortPaused(true);
                 if (m_pInstance)
                 {
                     if (Creature* pCrest = m_pInstance->GetSingleCreatureFromStorage(NPC_CREST))
@@ -1285,13 +1286,13 @@ struct npc_marshal_windsorAI : public npc_escortAI
                 }
                 DoScriptText(SAY_WINDSOR_CELL_CREST_1, m_creature);
                 ++m_uiEventPhase;
-                SetEscortPaused(true);
                 break;
             case 47:
                 DoScriptText(SAY_WINDSOR_CELL_CREST_2, m_creature);
                 break;
             case 49:
                 DoScriptText(SAY_WINDSOR_CELL_TOBIAS_1, m_creature);
+                SetEscortPaused(true);
                 if (m_pInstance)
                 {
                     if (Creature* pTobias = m_pInstance->GetSingleCreatureFromStorage(NPC_TOBIAS))
@@ -1301,7 +1302,6 @@ struct npc_marshal_windsorAI : public npc_escortAI
                     }
                 }
                 ++m_uiEventPhase;
-                SetEscortPaused(true);
                 break;
             case 51:
                 if (Player* pPlayer = GetPlayerForEscort())
