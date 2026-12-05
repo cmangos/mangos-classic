@@ -35,6 +35,10 @@ enum
     SAY_HEAL                    = -1309027,
     SAY_DEATH                   = -1309004,
     SAY_SELF_DETONATE           = -1309028,
+    SAY_BAT_RIDER_AGGRO_1       = 1908,
+    SAY_BAT_RIDER_AGGRO_2       = 1909,
+    SAY_BAT_RIDER_AGGRO_3       = 10434,
+    SAY_BAT_RIDER_AGGRO_4       = 10435,
 
     // Bat spells
     SPELL_CHARGE                = 22911,
@@ -277,11 +281,22 @@ struct npc_gurubashi_bat_riderAI : public CombatAI
         DoCastSpellIfCan(nullptr, SPELL_THRASH, CAST_TRIGGERED | CAST_AURA_NOT_PRESENT);
     }
 
-    void Aggro(Unit* /*pWho*/) override
+    void Aggro(Unit* who) override
     {
         // Don't attack if is summoned by Jeklik - the npc gets aggro because of the Liquid Fire
         if (m_bIsSummon)
             return;
+
+        if (roll_chance_i(20))
+        {
+            switch (urand(0, 3))
+            {
+                case 0: DoBroadcastText(SAY_BAT_RIDER_AGGRO_1, m_creature, who); break;
+                case 1: DoBroadcastText(SAY_BAT_RIDER_AGGRO_2, m_creature, who); break;
+                case 2: DoBroadcastText(SAY_BAT_RIDER_AGGRO_3, m_creature, who); break;
+                case 3: DoBroadcastText(SAY_BAT_RIDER_AGGRO_4, m_creature, who); break;
+            }
+        }
 
         DoCastSpellIfCan(m_creature, SPELL_DEMORALIZING_SHOUT);
         // For normal mobs flag needs to be removed
