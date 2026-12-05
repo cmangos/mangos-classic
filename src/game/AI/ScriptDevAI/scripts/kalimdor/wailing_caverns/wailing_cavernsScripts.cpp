@@ -220,6 +220,10 @@ struct npc_disciple_of_naralexAI : public npc_escortAI
                 m_uiPoint = uiPointId;
                 SetEscortPaused(true);
                 break;
+            case 79:
+                // the outro despawns the disciple with Naralex and the instance creatures: wait for it at the path end
+                SetEscortPaused(true);
+                break;
         }
     }
 
