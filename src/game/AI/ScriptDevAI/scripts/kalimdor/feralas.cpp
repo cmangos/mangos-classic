@@ -564,7 +564,7 @@ bool QuestAccept_npc_kindal_moonweaver(Player* player, Creature* creature, const
     {
         if (npc_kindal_moonweaverAI* kindal = dynamic_cast<npc_kindal_moonweaverAI*>(creature->AI()))
             kindal->StartFollow(player, FACTION_ESCORT_A_NEUTRAL_ACTIVE, quest);
-        DoScriptText(SAY_KINDAL_QUEST_START, creature);
+        DoScriptText(SAY_KINDAL_QUEST_START, creature, player);
         creature->SetStandState(UNIT_STAND_STATE_STAND);
         creature->SetImmuneToNPC(false);
     }

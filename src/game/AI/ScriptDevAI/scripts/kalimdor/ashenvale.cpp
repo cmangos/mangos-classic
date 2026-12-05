@@ -295,7 +295,7 @@ struct npc_muglashAI : public npc_escortAI
                 break;
             case 5:
                 // 2nd wave is dead
-                DoBroadcastText(SAY_MUGLASH_EVENT_03, m_creature);
+                DoBroadcastText(SAY_MUGLASH_EVENT_03, m_creature, GetPlayerForEscort());
                 ++m_uiEventId;
                 ResetTimer(MUGLASH_EVENT, 3000);
                 break;
