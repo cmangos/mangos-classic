@@ -91,8 +91,8 @@ struct boss_arlokkAI : public CombatAI
 
     instance_zulgurub* m_instance;
 
-    Creature* m_pTrigger1;
-    Creature* m_pTrigger2;
+    ObjectGuid m_leftTriggerGuid;
+    ObjectGuid m_rightTriggerGuid;
 
     GuidList m_lProwlerGUIDList;
 
@@ -113,13 +113,17 @@ struct boss_arlokkAI : public CombatAI
     {
         DoScriptText(SAY_AGGRO, m_creature);
 
-        m_pTrigger1 = m_instance->SelectRandomPantherTrigger(true);
-        if (m_pTrigger1)
-            m_pTrigger1->CastSpell(m_pTrigger1, SPELL_SUMMON_ZULIAN_PROWLERS, TRIGGERED_NONE);
+        if (Creature* trigger = m_instance->SelectRandomPantherTrigger(true))
+        {
+            m_leftTriggerGuid = trigger->GetObjectGuid();
+            trigger->CastSpell(trigger, SPELL_SUMMON_ZULIAN_PROWLERS, TRIGGERED_NONE);
+        }
 
-        m_pTrigger2 = m_instance->SelectRandomPantherTrigger(false);
-        if (m_pTrigger2)
-            m_pTrigger2->CastSpell(m_pTrigger2, SPELL_SUMMON_ZULIAN_PROWLERS, TRIGGERED_NONE);
+        if (Creature* trigger = m_instance->SelectRandomPantherTrigger(false))
+        {
+            m_rightTriggerGuid = trigger->GetObjectGuid();
+            trigger->CastSpell(trigger, SPELL_SUMMON_ZULIAN_PROWLERS, TRIGGERED_NONE);
+        }
     }
 
     void JustReachedHome() override
@@ -151,14 +155,11 @@ struct boss_arlokkAI : public CombatAI
     // Wrapper to despawn the zulian panthers on evade / death
     void DoStopZulianProwlers()
     {
-        if (m_instance)
-        {
-            // Stop summoning Zulian prowlers
-            if (m_pTrigger1)
-                m_pTrigger1->RemoveAurasDueToSpell(SPELL_SUMMON_ZULIAN_PROWLERS);
-            if (m_pTrigger2)
-                m_pTrigger2->RemoveAurasDueToSpell(SPELL_SUMMON_ZULIAN_PROWLERS);
-        }
+        // Stop summoning Zulian prowlers
+        if (Creature* trigger = m_creature->GetMap()->GetCreature(m_leftTriggerGuid))
+            trigger->RemoveAurasDueToSpell(SPELL_SUMMON_ZULIAN_PROWLERS);
+        if (Creature* trigger = m_creature->GetMap()->GetCreature(m_rightTriggerGuid))
+            trigger->RemoveAurasDueToSpell(SPELL_SUMMON_ZULIAN_PROWLERS);
     }
 
     void ReceiveAIEvent(AIEventType eventType, Unit* /*sender*/, Unit* /*invoker*/, uint32 /*miscValue*/) override
