@@ -3552,7 +3552,7 @@ bool Player::IsNeedCastPassiveLikeSpellAtLearn(SpellEntry const* spellInfo) cons
     return need_cast && (!spellInfo->CasterAuraState || HasAuraState(AuraState(spellInfo->CasterAuraState)));
 }
 
-void Player::learnSpell(uint32 spell_id, bool dependent, bool talent)
+void Player::learnSpell(uint32 spell_id, bool dependent)
 {
     PlayerSpellMap::iterator itr = m_spells.find(spell_id);
 
@@ -3569,8 +3569,8 @@ void Player::learnSpell(uint32 spell_id, bool dependent, bool talent)
         GetSession()->SendPacket(data);
     }
 
-    // learn all disabled higher ranks (recursive) - skip for talent spells
-    if (disabled || talent)
+    // learn all disabled higher ranks (recursive), also for a talent spell, which is never disabled itself
+    if (disabled || GetTalentSpellPos(spell_id))
     {
         SpellChainMapNext const& nextMap = sSpellMgr.GetSpellChainNext();
         for (SpellChainMapNext::const_iterator i = nextMap.lower_bound(spell_id); i != nextMap.upper_bound(spell_id); ++i)
@@ -20137,7 +20137,7 @@ void Player::LearnTalent(uint32 talentId, uint32 talentRank)
         return;
 
     // learn! (other talent ranks will unlearned at learning)
-    learnSpell(spellid, false, true);
+    learnSpell(spellid, false);
     DETAIL_LOG("TalentID: %u Rank: %u Spell: %u\n", talentId, talentRank, spellid);
 }
 
