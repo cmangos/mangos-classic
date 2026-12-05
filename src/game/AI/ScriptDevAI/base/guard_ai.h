@@ -12,9 +12,14 @@ enum GuardAI
 {
     GENERIC_CREATURE_COOLDOWN       = 5000,
 
-    SAY_GUARD_SIL_AGGRO1            = -1000198,
-    SAY_GUARD_SIL_AGGRO2            = -1000199,
-    SAY_GUARD_SIL_AGGRO3            = -1000200,
+    SAY_GUARD_SIL_AGGRO1            = 10948,
+    SAY_GUARD_SIL_AGGRO2            = 10949,
+    SAY_GUARD_SIL_AGGRO3            = 10950,
+    SAY_GUARD_SIL_AGGRO4            = 10951,
+    SAY_GUARD_SIL_AGGRO5            = 10952,
+    SAY_GUARD_SIL_AGGRO6            = 10953,
+    SAY_GUARD_SIL_AGGRO7            = 10954,
+    SAY_GUARD_SIL_AGGRO8            = 10955,
 
     NPC_CENARION_INFANTRY           = 15184
 };
