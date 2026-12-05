@@ -2029,15 +2029,17 @@ bool ChatHandler::HandleNpcMoveCommand(char* args)
     float z = player->GetPositionZ();
     float o = player->GetOrientation();
 
+    if (CreatureData const* data = sObjectMgr.GetCreatureData(lowguid))
+    {
+        const_cast<CreatureData*>(data)->posX = x;
+        const_cast<CreatureData*>(data)->posY = y;
+        const_cast<CreatureData*>(data)->posZ = z;
+        const_cast<CreatureData*>(data)->orientation = o;
+    }
+
     if (pCreature)
     {
-        if (CreatureData const* data = sObjectMgr.GetCreatureData(pCreature->GetGUIDLow()))
-        {
-            const_cast<CreatureData*>(data)->posX = x;
-            const_cast<CreatureData*>(data)->posY = y;
-            const_cast<CreatureData*>(data)->posZ = z;
-            const_cast<CreatureData*>(data)->orientation = o;
-        }
+        pCreature->ResetRespawnCoord();
         pCreature->GetMap()->CreatureRelocation(pCreature, x, y, z, o);
         pCreature->GetMotionMaster()->Initialize();
         if (pCreature->IsAlive())                           // dead creature will reset movement generator at respawn
