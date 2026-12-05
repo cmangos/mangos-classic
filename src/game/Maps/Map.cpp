@@ -206,6 +206,12 @@ Map::Map(uint32 id, time_t expiry, uint32 InstanceId)
 
 void Map::Initialize(std::mutex* mmapMutex, bool loadInstanceData /*= true*/)
 {
+    InitializeState(mmapMutex, loadInstanceData);
+    LoadInitialObjects();
+}
+
+void Map::InitializeState(std::mutex* mmapMutex, bool loadInstanceData)
+{
     m_CreatureGuids.Set(sObjectMgr.GetFirstTemporaryCreatureLowGuid());
     m_GameObjectGuids.Set(sObjectMgr.GetFirstTemporaryGameObjectLowGuid());
 
@@ -247,7 +253,10 @@ void Map::Initialize(std::mutex* mmapMutex, bool loadInstanceData /*= true*/)
         if (mmapMutex)
             mmapMutex->unlock();
     }
+}
 
+void Map::LoadInitialObjects()
+{
     sObjectMgr.LoadActiveEntities(this);
     sObjectMgr.LoadLargeEntities(this);
 
@@ -2229,7 +2238,10 @@ BattleGroundMap::~BattleGroundMap()
 
 void BattleGroundMap::Initialize(std::mutex* mmapMutex, bool)
 {
-    Map::Initialize(mmapMutex, false);
+    InitializeState(mmapMutex, false);
+    // the battleground sets its events before its objects load: each of them takes the spawn state of its event
+    m_bg->Reset();
+    LoadInitialObjects();
 }
 
 void BattleGroundMap::Update(const uint32& diff)

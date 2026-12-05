@@ -111,6 +111,11 @@ class Map : public GridRefManager<NGridType>
 
     protected:
         Map(uint32 id, time_t, uint32 InstanceId);
+
+        // steps of Initialize: what decides the state of an object is set up before any object loads
+        void InitializeState(std::mutex* mmapMutex, bool loadInstanceData);
+        void LoadInitialObjects();
+
     public:
         virtual ~Map();
 
