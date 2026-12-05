@@ -220,6 +220,7 @@ struct npc_felhound_trackerAI : public ScriptedPetAI
     {
         m_bIsMovementActive  = false;
         m_uiWaitTimer        = 0;
+        SetReactState(REACT_PASSIVE);
     }
 
     void MovementInform(uint32 uiMoveType, uint32 uiPointId) override
