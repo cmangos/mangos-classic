@@ -626,7 +626,6 @@ bool Movement::HandleAnticheatTests(MovementInfo& movementInfo, WorldSession* se
 
 bool Movement::HandleSpeedChangeAck(MovementInfo& movementInfo, WorldSession* session, const WorldPacket& packet, float newSpeed)
 {
-    static char const* move_type_name[MAX_MOVE_TYPE] = {"Walk", "Run", "RunBack", "Swim", "SwimBack", "TurnRate"};
     UnitMoveType moveType;
     switch (packet.GetOpcode())
     {
@@ -650,14 +649,6 @@ bool Movement::HandleSpeedChangeAck(MovementInfo& movementInfo, WorldSession* se
             break;
         default:
             return false;
-    }
-
-    // Compare to server side speed.
-    if (!_me->GetTransport() && fabs(_me->GetSpeed(moveType) - newSpeed) > 0.01f)
-    {
-        DETAIL_LOG("%sSpeedChange player %s incorrect. %f -> %f (instead of %f)",
-                       move_type_name[moveType], _me->GetName(), clientSpeeds[moveType], newSpeed, _me->GetSpeed(moveType));
-        _me->SetSpeedRate(moveType, _me->GetSpeedRate(moveType), true);
     }
 
     // Compute anticheat generic checks - with old speed.

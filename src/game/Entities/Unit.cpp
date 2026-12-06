@@ -8560,15 +8560,33 @@ void Unit::SetSpeedRate(UnitMoveType mtype, float rate, bool forced)
 {
     rate = std::max(rate, 0.01f);
 
+    // out of the world, the speed goes to the client with the unit and an order is never acked: apply it at once
+    Player* player = (IsInWorld() && IsClientControlled()) ? const_cast<Player*>(GetControllingPlayer()) : nullptr;
+    // the client takes each ordered speed at the ack of its order, in order: a new speed is compared with the last one
+    // ordered for this unit, and while such an order waits for its ack, any change is ordered after it
+    bool orderPending = false;
+    float lastRate = m_speed_rate[mtype];
+    if (player)
+    {
+        auto const& speedChanges = player->m_forcedSpeedChanges[mtype];
+        auto const itr = std::find_if(speedChanges.rbegin(), speedChanges.rend(), [guid = GetObjectGuid()](ForcedSpeedChange const& i) -> bool
+        {
+            return i.guid == guid;
+        });
+        if (itr != speedChanges.rend())
+        {
+            orderPending = true;
+            lastRate = itr->rate;
+        }
+    }
+
     // Update speed only on change
-    if (m_speed_rate[mtype] != rate)
+    if (lastRate != rate)
     {
         const SpeedOpcodePair& speedOpcodes = SetSpeed2Opc_table[mtype];
 
-        // out of the world, the speed goes to the client with the unit and an order is never acked: apply it at once
-        if (forced && IsInWorld() && IsClientControlled())
+        if (player && (forced || orderPending))
         {
-            Player* player = const_cast<Player*>(GetControllingPlayer());
             auto const counter = player->GetSession()->GetOrderCounter();
 
             // register forced speed changes for WorldSession::HandleForceSpeedChangeAck
