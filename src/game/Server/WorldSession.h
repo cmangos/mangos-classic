@@ -214,6 +214,8 @@ class WorldSession
         // Request set offline, close socket and put session offline
         bool RequestNewSocket(WorldSocket* socket);
         bool IsOffline() const { return m_sessionState == WORLD_SESSION_STATE_OFFLINE; }
+        // a session without socket, a bot or a player waiting to reconnect, has no client to answer the server
+        bool HasClient() const { return m_socket != nullptr; }
         WorldSessionState GetState() const { return m_sessionState; }
 
         bool PlayerLoading() const { return m_playerLoading; }

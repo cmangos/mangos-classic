@@ -8562,11 +8562,13 @@ void Unit::SetSpeedRate(UnitMoveType mtype, float rate, bool forced)
 
     // out of the world, the speed goes to the client with the unit and an order is never acked: apply it at once
     Player* player = (IsInWorld() && IsClientControlled()) ? const_cast<Player*>(GetControllingPlayer()) : nullptr;
+    // a session without a client, such as a bot, acks no order: the speed is applied at once, the order only tells the session
+    bool const acked = player && player->GetSession()->HasClient();
     // the client takes each ordered speed at the ack of its order, in order: a new speed is compared with the last one
     // ordered for this unit, and while such an order waits for its ack, any change is ordered after it
     bool orderPending = false;
     float lastRate = m_speed_rate[mtype];
-    if (player)
+    if (acked)
     {
         auto const& speedChanges = player->m_forcedSpeedChanges[mtype];
         auto const itr = std::find_if(speedChanges.rbegin(), speedChanges.rend(), [guid = GetObjectGuid()](ForcedSpeedChange const& i) -> bool
@@ -8578,6 +8580,15 @@ void Unit::SetSpeedRate(UnitMoveType mtype, float rate, bool forced)
             orderPending = true;
             lastRate = itr->rate;
         }
+    }
+    else if (player)
+    {
+        // the orders sent before the client left are never acked: the requested speed replaces them
+        auto& speedChanges = player->m_forcedSpeedChanges[mtype];
+        speedChanges.erase(std::remove_if(speedChanges.begin(), speedChanges.end(), [guid = GetObjectGuid()](ForcedSpeedChange const& i) -> bool
+        {
+            return i.guid == guid;
+        }), speedChanges.end());
     }
 
     // Update speed only on change
@@ -8591,12 +8602,17 @@ void Unit::SetSpeedRate(UnitMoveType mtype, float rate, bool forced)
 
             // register forced speed changes for WorldSession::HandleForceSpeedChangeAck
             // and do it only for real sent packets and use run for run/mounted as client expected
-            ForcedSpeedChange speedChange; // speed is only applied once ack arrives
-            speedChange.guid = GetObjectGuid();
-            speedChange.counter = counter;
-            speedChange.moveType = mtype;
-            speedChange.rate = rate;
-            player->m_forcedSpeedChanges[mtype].emplace_back(speedChange);
+            if (acked)
+            {
+                ForcedSpeedChange speedChange; // speed is only applied once ack arrives
+                speedChange.guid = GetObjectGuid();
+                speedChange.counter = counter;
+                speedChange.moveType = mtype;
+                speedChange.rate = rate;
+                player->m_forcedSpeedChanges[mtype].emplace_back(speedChange);
+            }
+            else
+                ApplySpeedRate(mtype, rate);
 
             WorldPacket data(speedOpcodes[0], 18);
             data << GetPackGUID();
