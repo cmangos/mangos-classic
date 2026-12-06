@@ -465,37 +465,41 @@ void WorldSession::HandleForceSpeedChangeAckOpcodes(WorldPacket& recv_data)
     if (!ProcessMovementInfo(movementInfo, mover, _player, recv_data))
         return;
 
+    // anticheat already guarantees correct order of acks, no checks to be done here
+    auto& moveTypeVector = _player->m_forcedSpeedChanges[force_move_type];
+    auto itr = std::find_if(moveTypeVector.begin(), moveTypeVector.end(), [counter](ForcedSpeedChange const& i) -> bool
+    {
+        return i.counter == counter;
+    });
+    if (itr != moveTypeVector.end())
+    {
+        // FLT_EPSILON might end up not being enough for check vs client
+        if (std::fabs(newspeed - (itr->rate * baseMoveSpeed[force_move_type])) > FLT_EPSILON)
+        {
+            BASIC_LOG("Player %s from account id %u kicked for incorrect speed (must be %f instead %f)",
+                _player->GetName(), _player->GetSession()->GetAccountId(), mover->GetSpeed(move_type), newspeed);
+            _player->GetSession()->KickPlayer();
+            return;
+        }
+
+        mover->ApplySpeedRate(itr->moveType, itr->rate);
+        moveTypeVector.erase(itr);
+    }
+    else // ack not found, kick player
+    {
+        BASIC_LOG("Player %s from account id %u kicked for ack for ",
+            _player->GetName(), _player->GetSession()->GetAccountId(), mover->GetSpeed(move_type), newspeed);
+        _player->GetSession()->KickPlayer();
+        return;
+    }
+
+    // only broadcast after speed is applied and validated
     const SpeedOpcodePair& speedOpcodes = SetSpeed2Opc_table[move_type];
     WorldPacket data(speedOpcodes[2], 18);
     data << guid.WriteAsPacked();
     data << movementInfo;
     data << newspeed;
     mover->SendMessageToAllWhoSeeMeMove(data, _player->GetObjectGuid());
-
-    // skip all forced speed changes except last and unexpected
-    // in run/mounted case used one ACK and it must be skipped.m_forced_speed_changes[MOVE_RUN} store both.
-    if (_player->m_forced_speed_changes[force_move_type] > 0)
-    {
-        --_player->m_forced_speed_changes[force_move_type];
-        if (_player->m_forced_speed_changes[force_move_type] > 0)
-            return;
-    }
-
-    if (!_player->GetTransport() && fabs(mover->GetSpeed(move_type) - newspeed) > 0.01f)
-    {
-        if (mover->GetSpeed(move_type) > newspeed)        // must be greater - just correct
-        {
-            sLog.outError("%sSpeedChange player %s is NOT correct (must be %f instead %f), force set to correct value",
-                          move_type_name[move_type], _player->GetName(), mover->GetSpeed(move_type), newspeed);
-            mover->SetSpeedRate(move_type, _player->GetSpeedRate(move_type), true);
-        }
-        else                                                // must be lesser - cheating
-        {
-            BASIC_LOG("Player %s from account id %u kicked for incorrect speed (must be %f instead %f)",
-                      _player->GetName(), _player->GetSession()->GetAccountId(), mover->GetSpeed(move_type), newspeed);
-            _player->GetSession()->KickPlayer();
-        }
-    }
 }
 
 void WorldSession::HandleSetActiveMoverOpcode(WorldPacket& recv_data)

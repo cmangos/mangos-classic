@@ -802,6 +802,13 @@ struct BGData
     bool m_needSave;                                        ///< true, if saved to DB fields modified after prev. save (marked as "saved" above)
 };
 
+struct ForcedSpeedChange
+{
+    uint32 counter;
+    UnitMoveType moveType;
+    float rate;
+};
+
 struct TradeStatusInfo
 {
     TradeStatusInfo() : Status(TRADE_STATUS_BUSY), TraderGuid(), Result(EQUIP_ERR_OK),
@@ -2123,7 +2130,7 @@ class Player : public Unit
 
         Camera& GetCamera() { return m_camera; }
 
-        uint8 m_forced_speed_changes[MAX_MOVE_TYPE];
+        std::vector<ForcedSpeedChange> m_forcedSpeedChanges[MAX_MOVE_TYPE];
 
         bool HasAtLoginFlag(AtLoginFlags f) const { return (m_atLoginFlags & f) != 0; }
         void SetAtLoginFlag(AtLoginFlags f) { m_atLoginFlags |= f; }

@@ -607,9 +607,6 @@ Player::Player(WorldSession* session): Unit(), m_taxiTracker(*this), m_mover(thi
     m_resetTalentsTime = 0;
     m_itemUpdateQueueBlocked = false;
 
-    for (unsigned char& m_forced_speed_change : m_forced_speed_changes)
-        m_forced_speed_change = 0;
-
     m_stableSlots = 0;
 
     /////////////////// Instance System /////////////////////
