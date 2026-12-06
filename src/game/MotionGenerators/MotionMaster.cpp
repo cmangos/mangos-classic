@@ -587,6 +587,10 @@ bool MotionMaster::MoveFall(ObjectGuid guid/* = ObjectGuid()*/, uint32 relayId/*
         return false;
     }
 
+    // do not allow falling upwards - some npcs can spawn slightly underground and die there
+    if (tz > z)
+        return false;
+
     // Abort too if the ground is very near
     if (fabs(z - tz) < g_moveFallMinFallDistance)
         return false;
