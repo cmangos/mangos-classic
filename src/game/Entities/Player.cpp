@@ -18119,6 +18119,18 @@ void Player::ForgetClientObjects()
     m_pendingOutOfRange.clear();
     m_pendingItemCreations.clear();
     m_clientUpdate.Clear();
+
+    // the speed orders sent so far are never acked: each unit takes the speed of its last order, sent with its creation
+    for (auto& speedChanges : m_forcedSpeedChanges)
+    {
+        for (ForcedSpeedChange const& speedChange : speedChanges)
+        {
+            Unit* unit = speedChange.guid == GetObjectGuid() ? this : GetMap()->GetUnit(speedChange.guid);
+            if (unit)
+                unit->ApplySpeedRate(speedChange.moveType, speedChange.rate);
+        }
+        speedChanges.clear();
+    }
 }
 
 void Player::GetObjectsNotMetByCameraVisit(GuidVector& guids) const
