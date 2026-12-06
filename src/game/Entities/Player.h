@@ -804,6 +804,7 @@ struct BGData
 
 struct ForcedSpeedChange
 {
+    ObjectGuid guid;                                        // unit the order is for: this player, or a unit it controlled when it was sent
     uint32 counter;
     UnitMoveType moveType;
     float rate;

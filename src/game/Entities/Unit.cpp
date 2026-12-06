@@ -8573,6 +8573,7 @@ void Unit::SetSpeedRate(UnitMoveType mtype, float rate, bool forced)
             // register forced speed changes for WorldSession::HandleForceSpeedChangeAck
             // and do it only for real sent packets and use run for run/mounted as client expected
             ForcedSpeedChange speedChange; // speed is only applied once ack arrives
+            speedChange.guid = GetObjectGuid();
             speedChange.counter = counter;
             speedChange.moveType = mtype;
             speedChange.rate = rate;

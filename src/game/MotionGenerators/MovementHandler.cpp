@@ -449,10 +449,6 @@ void WorldSession::HandleForceSpeedChangeAckOpcodes(WorldPacket& recv_data)
     if (forMover && _player->IsSelfMover() && !m_anticheat->SpeedChangeAck(movementInfo, recv_data, newspeed))
         return;
 
-    // the position of a refused movement of the mover is ignored: the observers get the one of the server
-    if (forMover && !movementAccepted)
-        movementInfo = mover->m_movementInfo;
-
     // client ACK send one packet for mounted/run case and need skip all except last from its
     // in other cases anti-cheat check can be fail in false case
     UnitMoveType move_type;
@@ -475,31 +471,44 @@ void WorldSession::HandleForceSpeedChangeAckOpcodes(WorldPacket& recv_data)
 
     // anticheat already guarantees correct order of acks, no checks to be done here
     auto& moveTypeVector = _player->m_forcedSpeedChanges[force_move_type];
-    auto itr = std::find_if(moveTypeVector.begin(), moveTypeVector.end(), [counter](ForcedSpeedChange const& i) -> bool
+    auto itr = std::find_if(moveTypeVector.begin(), moveTypeVector.end(), [counter, guid](ForcedSpeedChange const& i) -> bool
     {
-        return i.counter == counter;
+        return i.counter == counter && i.guid == guid;
     });
+    Unit* target = nullptr;
     if (itr != moveTypeVector.end())
     {
         // FLT_EPSILON might end up not being enough for check vs client
         if (std::fabs(newspeed - (itr->rate * baseMoveSpeed[force_move_type])) > FLT_EPSILON)
         {
             BASIC_LOG("Player %s from account id %u kicked for incorrect speed (must be %f instead %f)",
-                _player->GetName(), _player->GetSession()->GetAccountId(), mover->GetSpeed(move_type), newspeed);
+                _player->GetName(), _player->GetSession()->GetAccountId(), itr->rate * baseMoveSpeed[force_move_type], newspeed);
             _player->GetSession()->KickPlayer();
             return;
         }
 
-        mover->ApplySpeedRate(itr->moveType, itr->rate);
+        // the unit may have left the map since the order was sent: the order is removed all the same
+        target = _player;
+        if (guid != _player->GetObjectGuid())
+            target = _player->IsInWorld() ? _player->GetMap()->GetUnit(guid) : nullptr;
+        if (target)
+            target->ApplySpeedRate(itr->moveType, itr->rate);
         moveTypeVector.erase(itr);
     }
     else // ack not found, kick player
     {
-        BASIC_LOG("Player %s from account id %u kicked for ack for ",
-            _player->GetName(), _player->GetSession()->GetAccountId(), mover->GetSpeed(move_type), newspeed);
+        BASIC_LOG("Player %s from account id %u kicked for unknown %s (counter %u, %s)",
+            _player->GetName(), _player->GetSession()->GetAccountId(), recv_data.GetOpcodeName(), counter, guid.GetString().c_str());
         _player->GetSession()->KickPlayer();
         return;
     }
+
+    if (!target)
+        return;
+
+    // a refused movement, or one sent for a unit the client does not move, is not relayed: the observers get the server position
+    if (!movementAccepted)
+        movementInfo = target->m_movementInfo;
 
     // only broadcast after speed is applied and validated
     const SpeedOpcodePair& speedOpcodes = SetSpeed2Opc_table[move_type];
@@ -507,7 +516,7 @@ void WorldSession::HandleForceSpeedChangeAckOpcodes(WorldPacket& recv_data)
     data << guid.WriteAsPacked();
     data << movementInfo;
     data << newspeed;
-    mover->SendMessageToAllWhoSeeMeMove(data, _player->GetObjectGuid());
+    target->SendMessageToAllWhoSeeMeMove(data, _player->GetObjectGuid());
 }
 
 void WorldSession::HandleSetActiveMoverOpcode(WorldPacket& recv_data)
