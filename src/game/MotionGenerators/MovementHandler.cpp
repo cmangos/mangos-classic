@@ -436,9 +436,22 @@ void WorldSession::HandleForceSpeedChangeAckOpcodes(WorldPacket& recv_data)
     m_anticheat->OrderAck(opcode, counter);
     /*----------------*/
 
+    Unit* mover = _player->GetMover();
+
+    // the client acknowledges an order with the guid of its unit, also of a unit it no longer moves: only the mover is moved
+    bool const forMover = guid == mover->GetObjectGuid();
+
+    // the client applies the order even when the movement it sends is refused
+    bool const movementAccepted = forMover && ProcessMovementInfo(movementInfo, mover, _player, recv_data);
+
     // Process anticheat checks, remember client-side speed ...
-    if (_player->IsSelfMover() && !m_anticheat->SpeedChangeAck(movementInfo, recv_data, newspeed))
+    // for every ack of the mover: its client has the new speed even when the movement is refused
+    if (forMover && _player->IsSelfMover() && !m_anticheat->SpeedChangeAck(movementInfo, recv_data, newspeed))
         return;
+
+    // the position of a refused movement of the mover is ignored: the observers get the one of the server
+    if (forMover && !movementAccepted)
+        movementInfo = mover->m_movementInfo;
 
     // client ACK send one packet for mounted/run case and need skip all except last from its
     // in other cases anti-cheat check can be fail in false case
@@ -459,11 +472,6 @@ void WorldSession::HandleForceSpeedChangeAckOpcodes(WorldPacket& recv_data)
             sLog.outError("WorldSession::HandleForceSpeedChangeAck: Unknown move type opcode: %u", opcode);
             return;
     }
-
-    Unit* mover = _player->GetMover();
-
-    if (!ProcessMovementInfo(movementInfo, mover, _player, recv_data))
-        return;
 
     // anticheat already guarantees correct order of acks, no checks to be done here
     auto& moveTypeVector = _player->m_forcedSpeedChanges[force_move_type];
