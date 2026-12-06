@@ -828,7 +828,13 @@ void WorldSession::HandleMoverRelocation(MovementInfo& movementInfo)
     else                                                    // creature charmed
     {
         if (mover->IsInWorld())
+        {
+            // the creature keeps the movement state its client sends, as a player does, while both place it on the same transport
+            if (movementInfo.GetTransportGuid() == mover->m_movementInfo.GetTransportGuid())
+                mover->m_movementInfo = movementInfo;
+
             mover->GetMap()->CreatureRelocation((Creature*)mover, movementInfo.GetPos().x, movementInfo.GetPos().y, movementInfo.GetPos().z, movementInfo.GetPos().o);
+        }
     }
 }
 
