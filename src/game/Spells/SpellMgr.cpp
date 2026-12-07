@@ -1880,15 +1880,6 @@ void SpellMgr::LoadSpellScriptTarget()
                 }
                 break;
             }
-            case SPELL_TARGET_TYPE_PLAYER:
-            {
-                if (itr->targetEntry)
-                {
-                    sLog.outErrorDb("Table `spell_script_target`: target entry %u for player target type must be 0.", itr->targetEntry);
-                    sSpellScriptTargetStorage.EraseEntry(itr->spellId);
-                }
-                break;
-            }
             default:
                 if (!itr->targetEntry)
                 {

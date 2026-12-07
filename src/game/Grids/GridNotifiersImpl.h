@@ -213,19 +213,9 @@ inline void MaNGOS::DynamicObjectUpdater::VisitHelper(Unit* target)
             if (i_spellST->CanNotHitWithSpellEffect(eff_index))
                 continue;
 
-            // only unit entries supported for this target type
+            // only creature entries supported for this target type
             if (i_spellST->type == SPELL_TARGET_TYPE_GAMEOBJECT || i_spellST->type == SPELL_TARGET_TYPE_GAMEOBJECT_GUID)
                 continue;
-
-            if (i_spellST->type == SPELL_TARGET_TYPE_PLAYER)
-            {
-                if (target->IsPlayer() && target->IsAlive())
-                {
-                    found = true;
-                    break;
-                }
-                continue;
-            }
 
             if (target->GetEntry() == i_spellST->targetEntry)
             {

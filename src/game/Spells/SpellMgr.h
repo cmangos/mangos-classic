@@ -1786,10 +1786,9 @@ enum SpellTargetType
     SPELL_TARGET_TYPE_CREATURE_GUID = 3, // obsolete - use string id instead
     SPELL_TARGET_TYPE_GAMEOBJECT_GUID = 4, // obsolete - use string id instead
     SPELL_TARGET_TYPE_STRING_ID     = 5,
-    SPELL_TARGET_TYPE_PLAYER        = 6, // any player, targetEntry 0 - unit area, cone and persistent area aura targets
 };
 
-#define MAX_SPELL_TARGET_TYPE 7
+#define MAX_SPELL_TARGET_TYPE 6
 
 // pre-defined targeting for spells
 struct SpellTargetEntry
