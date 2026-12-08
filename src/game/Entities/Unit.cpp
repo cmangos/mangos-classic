@@ -9023,6 +9023,9 @@ bool Unit::isInvisibleForAlive() const
 {
     if (m_AuraFlags & UNIT_AURAFLAG_ALIVE_INVISIBLE)
         return true;
+    // a ghost is only seen by the dead
+    if (HasAuraType(SPELL_AURA_GHOST))
+        return true;
     // TODO: maybe spiritservices also have just an aura
     return isSpiritService();
 }
