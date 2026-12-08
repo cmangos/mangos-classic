@@ -533,7 +533,7 @@ void BattleGroundAV::ProcessPlayerDestroyedPoint(AVNodeIds node)
 // Process mine owner change; mineId = 0 => Irondeep Mine; mineId = 1 => Coldtooth Mine;
 void BattleGroundAV::ChangeMineOwner(AVMineIds mineId, PvpTeamIndex newOwnerTeamIdx)
 {
-    // TODO changing the owner should result in setting respawntime to infinite for current creatures (they should fight the new ones), spawning new mine owners creatures and changing the chest - objects so that the current owning team can use them
+    // TODO changing the chest - objects so that the current owning team can use them
     if (m_mineOwner[mineId] == newOwnerTeamIdx)
         return;
 
@@ -544,8 +544,11 @@ void BattleGroundAV::ChangeMineOwner(AVMineIds mineId, PvpTeamIndex newOwnerTeam
     m_mineOwner[mineId] = newOwnerTeamIdx;
     GetBgMap()->GetVariableManager().SetVariable(avMineWorldStates[mineId][m_mineOwner[mineId]], WORLD_STATE_ADD);
 
-    SpawnEvent(static_cast<uint8>(BG_AV_MINE_EVENT) + static_cast<uint8>(mineId), newOwnerTeamIdx, true);
-    SpawnEvent(static_cast<uint8>(BG_AV_MINE_BOSSES) + static_cast<uint8>(mineId), newOwnerTeamIdx, true);
+    // the creatures of the previous owner stay and fight the new ones, but no longer respawn;
+    // a mine that goes back to neutral replaces them
+    bool despawnCreatures = newOwnerTeamIdx == TEAM_INDEX_NEUTRAL;
+    SpawnEvent(static_cast<uint8>(BG_AV_MINE_EVENT) + static_cast<uint8>(mineId), newOwnerTeamIdx, true, despawnCreatures);
+    SpawnEvent(static_cast<uint8>(BG_AV_MINE_BOSSES) + static_cast<uint8>(mineId), newOwnerTeamIdx, true, despawnCreatures);
 
     if (newOwnerTeamIdx == TEAM_INDEX_NEUTRAL)
         return;

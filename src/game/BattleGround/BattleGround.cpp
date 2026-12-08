@@ -1618,8 +1618,9 @@ void BattleGround::OpenDoorEvent(uint8 event1, uint8 event2 /*=0*/)
   @param    event1
   @param    event2
   @param    spawn
+  @param    despawnCreatures    false: the creatures of the event that ends are not despawned
 */
-void BattleGround::SpawnEvent(uint8 event1, uint8 event2, bool spawn)
+void BattleGround::SpawnEvent(uint8 event1, uint8 event2, bool spawn, bool despawnCreatures /*= true*/)
 {
     // stop if we want to spawn something which was already spawned
     // or despawn something which was already despawned
@@ -1629,8 +1630,8 @@ void BattleGround::SpawnEvent(uint8 event1, uint8 event2, bool spawn)
 
     if (spawn)
     {
-        // if event gets spawned, the current active event mus get despawned
-        SpawnEvent(event1, m_activeEvents[event1], false);
+        // if event gets spawned, the current active event must end
+        SpawnEvent(event1, m_activeEvents[event1], false, despawnCreatures);
         m_activeEvents[event1] = event2;                    // set this event to active
     }
     else
@@ -1638,7 +1639,12 @@ void BattleGround::SpawnEvent(uint8 event1, uint8 event2, bool spawn)
 
     auto itr = m_eventObjects[MAKE_PAIR32(event1, event2)].creatures.begin();
     for (; itr != m_eventObjects[MAKE_PAIR32(event1, event2)].creatures.end(); ++itr)
-        ChangeBgCreatureSpawnState(*itr, (spawn) ? RESPAWN_IMMEDIATELY : RESPAWN_ONE_DAY);
+    {
+        if (spawn || despawnCreatures)
+            ChangeBgCreatureSpawnState(*itr, (spawn) ? RESPAWN_IMMEDIATELY : RESPAWN_ONE_DAY);
+        else
+            StopBgCreatureRespawn(*itr);
+    }
 
     auto itr2 = m_eventObjects[MAKE_PAIR32(event1, event2)].gameobjects.begin();
     for (; itr2 != m_eventObjects[MAKE_PAIR32(event1, event2)].gameobjects.end(); ++itr2)
@@ -1712,6 +1718,28 @@ void BattleGround::ChangeBgCreatureSpawnState(uint32 dbGuid, uint32 respawntime)
         obj->SetRespawnDelay(respawntime);
         obj->ForcedDespawn();
     }
+}
+
+/**
+  Method that stops a battleground creature from respawning without despawning it:
+  alive, it stays and fights; dead, its corpse stays until it decays
+
+  @param    creature guid
+*/
+void BattleGround::StopBgCreatureRespawn(uint32 dbGuid)
+{
+    Map* map = GetBgMap();
+
+    Creature* obj = map->GetCreature(dbGuid);
+    if (!obj)
+    {
+        map->GetSpawnManager().RespawnCreature(dbGuid, RESPAWN_ONE_DAY);
+        return;
+    }
+
+    obj->SetRespawnDelay(RESPAWN_ONE_DAY);
+    if (!obj->IsAlive())
+        obj->SetRespawnTime(RESPAWN_ONE_DAY);
 }
 
 /**

@@ -496,7 +496,8 @@ class BattleGround
         void OnObjectDBLoad(GameObject* /*obj*/);
 
         // (de-)spawns creatures and gameobjects from an event
-        void SpawnEvent(uint8 /*event1*/, uint8 /*event2*/, bool /*spawn*/);
+        // without despawnCreatures, the creatures of the event that ends stay as they are and no longer respawn
+        void SpawnEvent(uint8 /*event1*/, uint8 /*event2*/, bool /*spawn*/, bool despawnCreatures = true);
         bool IsActiveEvent(uint8 event1, uint8 event2)
         {
             if (m_activeEvents.find(event1) == m_activeEvents.end())
@@ -521,6 +522,7 @@ class BattleGround
         // Handle the respawn or despawn of creatures or gameobjects
         void ChangeBgObjectSpawnState(uint32 dbGuid, uint32 /*respawntime*/);
         void ChangeBgCreatureSpawnState(uint32 dbGuid, uint32 /*respawntime*/);
+        void StopBgCreatureRespawn(uint32 dbGuid);
 
         // Handle door states
         void DoorOpen(uint32 dbGuid);
