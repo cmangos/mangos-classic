@@ -490,8 +490,8 @@ void GameObject::Update(const uint32 diff)
                                     }
                                     default: // unfriendly
                                     {
-                                        MaNGOS::AnyUnfriendlyUnitInObjectRangeCheck u_check(this, radius);
-                                        MaNGOS::UnitSearcher<MaNGOS::AnyUnfriendlyUnitInObjectRangeCheck> checker(target, u_check);
+                                        MaNGOS::AnyUnfriendlyUnitInTrapRangeCheck u_check(this, radius);
+                                        MaNGOS::UnitSearcher<MaNGOS::AnyUnfriendlyUnitInTrapRangeCheck> checker(target, u_check);
                                         Cell::VisitAllObjects(this, checker, radius);
                                         break;
                                     }
@@ -1162,6 +1162,20 @@ bool GameObject::isVisibleForInState(Player const* u, WorldObject const* viewPoi
 
     // check distance
     return IsWithinDistInMap(viewPoint, GetVisibilityData().GetVisibilityDistance(), false);
+}
+
+// A trap with an owner finds a stealthed unit only within its owner's stealth detection distance
+bool GameObject::CanTrapDetect(Unit const* target) const
+{
+    if (target->GetVisibility() != VISIBILITY_GROUP_STEALTH)
+        return true;
+
+    Unit const* owner = GetOwner();
+    if (!owner)
+        return true;
+
+    float visibleDistance = target->GetVisibilityData().GetStealthVisibilityDistance(owner);
+    return GetDistance(target, true, DIST_CALC_NONE) < visibleDistance * visibleDistance;
 }
 
 void GameObject::Respawn()

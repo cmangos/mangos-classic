@@ -880,6 +880,7 @@ class GameObject : public WorldObject
         void SetLinkedTrap(GameObject* linkedTrap) { m_linkedTrap = linkedTrap->GetObjectGuid(); }
 
         bool isVisibleForInState(Player const* u, WorldObject const* viewPoint, bool inVisibleList) const override;
+        bool CanTrapDetect(Unit const* target) const;
 
         bool IsCollisionEnabled() const;                    // Check if a go should collide. Like if a door is closed
 

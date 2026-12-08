@@ -977,6 +977,20 @@ namespace MaNGOS
             float i_range;
     };
 
+    class AnyUnfriendlyUnitInTrapRangeCheck
+    {
+        public:
+            AnyUnfriendlyUnitInTrapRangeCheck(GameObject const* trap, float range) : i_trap(trap), i_check(trap, range) {}
+            WorldObject const& GetFocusObject() const { return *i_trap; }
+            bool operator()(Unit* u) const
+            {
+                return i_check(u) && i_trap->CanTrapDetect(u);
+            }
+        private:
+            GameObject const* i_trap;
+            AnyUnfriendlyUnitInObjectRangeCheck i_check;
+    };
+
     class AnySpellAssistableUnitInObjectRangeCheck
     {
         public:
