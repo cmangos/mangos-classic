@@ -649,7 +649,9 @@ void GameObject::Update(const uint32 diff)
             // burning flags in some battlegrounds, if you find better condition, just add it
             if (GetGOInfo()->IsDespawnAtAction() || GetGoAnimProgress() > 0)
             {
-                SendObjectDeSpawnAnim(GetObjectGuid());
+                // a door that stays in the world closes without the despawn animation
+                if (GetGoType() != GAMEOBJECT_TYPE_DOOR || m_respawnDelay)
+                    SendObjectDeSpawnAnim(GetObjectGuid());
                 // reset flags
                 if (GetMap()->Instanceable() && GetGoType() != GAMEOBJECT_TYPE_CHEST)
                 {
