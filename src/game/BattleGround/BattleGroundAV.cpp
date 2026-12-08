@@ -605,8 +605,8 @@ void BattleGroundAV::PopulateNode(AVNodeIds node)
 
         if (m_nodes[node].state == POINT_CONTROLLED) // we can spawn the current owner event
             SpawnEvent(static_cast<uint8>(BG_AV_MAX_NODES) + static_cast<uint8>(node), static_cast<uint8>(teamIdx) * static_cast<uint8>(BG_AV_MAX_GRAVETYPES) + graveDefenderType, true);
-        else // we despawn the event from the prevowner
-            SpawnEvent(static_cast<uint8>(BG_AV_MAX_NODES) + static_cast<uint8>(node), static_cast<uint8>(m_nodes[node].prevOwner) * static_cast<uint8>(BG_AV_MAX_GRAVETYPES) + graveDefenderType, false);
+        else // the defenders of the previous owner stay and fight, but no longer respawn
+            SpawnEvent(static_cast<uint8>(BG_AV_MAX_NODES) + static_cast<uint8>(node), m_activeEvents[static_cast<uint8>(BG_AV_MAX_NODES) + static_cast<uint8>(node)], false, false);
     }
     SpawnEvent(node, (static_cast<uint8>(teamIdx) * static_cast<uint8>(BG_AV_MAX_STATES)) + static_cast<uint8>(m_nodes[node].state), true);
 }
