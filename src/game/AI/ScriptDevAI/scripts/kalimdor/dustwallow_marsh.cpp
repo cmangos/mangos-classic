@@ -45,6 +45,9 @@ enum
 {
     SAY_MOR_CHALLENGE       = -1000499,
     SAY_MOR_SCARED          = -1000500,
+    SAY_MOR_AGGRO_1         = 1925,
+    SAY_MOR_AGGRO_2         = 1926,
+    SAY_MOR_AGGRO_3         = 1927,
 
     NPC_MOROKK              = 4500,
     QUEST_CHALLENGE_MOROKK  = 1173,
@@ -70,6 +73,19 @@ struct npc_morokkAI : public npc_escortAI
     {
         npc_escortAI::JustRespawned();
         m_creature->setFaction(FACTION_MOR_SPAWN);
+    }
+
+    void Aggro(Unit* who) override
+    {
+        if (roll_chance_i(15))
+        {
+            switch (urand(0, 2))
+            {
+                case 0: DoBroadcastText(SAY_MOR_AGGRO_1, m_creature, who); break;
+                case 1: DoBroadcastText(SAY_MOR_AGGRO_2, m_creature, who); break;
+                case 2: DoBroadcastText(SAY_MOR_AGGRO_3, m_creature, who); break;
+            }
+        }
     }
 
     void JustReachedHome() override
