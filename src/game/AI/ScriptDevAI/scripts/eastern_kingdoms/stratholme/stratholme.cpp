@@ -159,11 +159,7 @@ void instance_stratholme::OnObjectCreate(GameObject* go)
     switch (go->GetEntry())
     {
         case GO_SERVICE_ENTRANCE:
-            break;
         case GO_GAUNTLET_GATE1:
-            // TODO
-            // weird, but unless flag is set, client will not respond as expected. DB bug?
-            go->SetFlag(GAMEOBJECT_FLAGS, GO_FLAG_LOCKED);
             break;
 
         case GO_ZIGGURAT_DOOR_1:
