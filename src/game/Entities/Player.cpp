@@ -19573,13 +19573,25 @@ void Player::UpdateTerainEnvironmentFlags(Map* m, float x, float y, float z)
     if (liquid_status.type_flags & (MAP_LIQUID_TYPE_WATER | MAP_LIQUID_TYPE_OCEAN))
         SetEnvironmentFlags(ENVIRONMENT_FLAG_IN_WATER, (res & (LIQUID_MAP_UNDER_WATER | LIQUID_MAP_IN_WATER)));
 
-    // In magma: on, under, or slightly above surface level
-    if (liquid_status.type_flags & MAP_LIQUID_TYPE_MAGMA)
-        SetEnvironmentFlags(ENVIRONMENT_FLAG_IN_MAGMA, (res & (LIQUID_MAP_UNDER_WATER | LIQUID_MAP_IN_WATER | LIQUID_MAP_WATER_WALK)));
+    // In magma or slime: on, under, or slightly above surface level
+    if (liquid_status.type_flags & (MAP_LIQUID_TYPE_MAGMA | MAP_LIQUID_TYPE_SLIME))
+    {
+        bool inHotLiquid = (res & (LIQUID_MAP_UNDER_WATER | LIQUID_MAP_IN_WATER)) != 0;
+        if (!inHotLiquid && (res & LIQUID_MAP_WATER_WALK))
+        {
+            // slightly above the surface only counts when nothing solid carries the player above it. the liquid check
+            // only knows the static ground below the liquid, gameobjects sticking out of it are only found here
+            // (e.g. the twilight artifact of quest 3372)
+            float groundZ = m->GetHeight(x, y, z);
+            inHotLiquid = groundZ <= liquid_status.level || groundZ > z + 0.5f;
+        }
 
-    // In slime: on, under, or slightly above surface level
-    if (liquid_status.type_flags & MAP_LIQUID_TYPE_SLIME)
-        SetEnvironmentFlags(ENVIRONMENT_FLAG_IN_SLIME, (res & (LIQUID_MAP_UNDER_WATER | LIQUID_MAP_IN_WATER | LIQUID_MAP_WATER_WALK)));
+        if (liquid_status.type_flags & MAP_LIQUID_TYPE_MAGMA)
+            SetEnvironmentFlags(ENVIRONMENT_FLAG_IN_MAGMA, inHotLiquid);
+
+        if (liquid_status.type_flags & MAP_LIQUID_TYPE_SLIME)
+            SetEnvironmentFlags(ENVIRONMENT_FLAG_IN_SLIME, inHotLiquid);
+    }
 
     // In deep water: on, under, above surface level
     SetEnvironmentFlags(ENVIRONMENT_FLAG_HIGH_SEA, (liquid_status.type_flags & MAP_LIQUID_TYPE_DEEP_WATER));
