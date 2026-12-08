@@ -2625,6 +2625,20 @@ SpellEntry const* GameObject::GetSpellForLock(Player const* player) const
     return nullptr;
 }
 
+// A door or a button that closes by itself keeps its lock when a spell opens it outside instances, as its closing gives
+// it back its template flags; in an instance its closing keeps the current lock flag, so an opened lock stays open
+bool GameObject::KeepsLockWhenOpened() const
+{
+    switch (GetGoType())
+    {
+        case GAMEOBJECT_TYPE_DOOR:
+        case GAMEOBJECT_TYPE_BUTTON:
+            return GetGOInfo()->GetAutoCloseTime() != 0 && !GetMap()->Instanceable();
+        default:
+            return false;
+    }
+}
+
 std::pair<float, float> GameObject::GetClosestChairSlotPosition(Unit const* user) const
 {
     float outX, outY;
