@@ -40,8 +40,10 @@ enum
 
     SAY_BELNISTRASZ_READY           = -1129005,
     SAY_BELNISTRASZ_START_RIT       = -1129006,
-    SAY_BELNISTRASZ_AGGRO_1         = -1129007,
-    SAY_BELNISTRASZ_AGGRO_2         = -1129008,
+    SAY_BELNISTRASZ_AGGRO_1         = 9005,
+    SAY_BELNISTRASZ_AGGRO_2         = 9006,
+    SAY_BELNISTRASZ_AGGRO_3         = 9007,
+    SAY_BELNISTRASZ_AGGRO_4         = 9008,
     SAY_BELNISTRASZ_3_MIN           = -1129009,
     SAY_BELNISTRASZ_2_MIN           = -1129010,
     SAY_BELNISTRASZ_1_MIN           = -1129011,
@@ -80,13 +82,11 @@ struct npc_belnistraszAI : public npc_escortAI
     {
         m_uiRitualPhase = 0;
         m_uiRitualTimer = 1000;
-        m_bAggro = false;
         Reset();
     }
 
     uint8 m_uiRitualPhase;
     uint32 m_uiRitualTimer;
-    bool m_bAggro;
 
     uint32 m_uiFireballTimer;
     uint32 m_uiFrostNovaTimer;
@@ -97,18 +97,22 @@ struct npc_belnistraszAI : public npc_escortAI
         m_uiFrostNovaTimer = 6000;
     }
 
+    void Aggro(Unit* pWho) override
+    {
+        switch (urand(0, 3))
+        {
+            case 0: DoBroadcastText(SAY_BELNISTRASZ_AGGRO_1, m_creature, pWho); break;
+            case 1: DoBroadcastText(SAY_BELNISTRASZ_AGGRO_2, m_creature, pWho); break;
+            case 2: DoBroadcastText(SAY_BELNISTRASZ_AGGRO_3, m_creature, pWho); break;
+            case 3: DoBroadcastText(SAY_BELNISTRASZ_AGGRO_4, m_creature, pWho); break;
+        }
+    }
+
     void AttackedBy(Unit* pAttacker) override
     {
+        // the ritual is not interrupted to fight back
         if (HasEscortState(STATE_ESCORT_PAUSED))
-        {
-            if (!m_bAggro)
-            {
-                DoScriptText(urand(0, 1) ? SAY_BELNISTRASZ_AGGRO_1 : SAY_BELNISTRASZ_AGGRO_2, m_creature, pAttacker);
-                m_bAggro = true;
-            }
-
             return;
-        }
 
         ScriptedAI::AttackedBy(pAttacker);
     }

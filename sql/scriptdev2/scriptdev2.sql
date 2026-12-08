@@ -1821,8 +1821,6 @@ INSERT INTO script_texts (entry,content_default,sound,type,language,emote,broadc
 
 ('-1129005','All right, stay close.  These fiends will jump right out of the shadows at you if you let your guard down.','0','0','0','0','4493','belnistrasz SAY_READY'),
 ('-1129006','Okay, here we go.  It''s going to take about five minutes to shut this thing down through the ritual.  Once I start, keep the vermin off of me or it will be the end of us all!','0','0','0','0','4501','belnistrasz SAY_START_RIT'),
-('-1129007','You''ll rue the day you crossed me, $N','0','0','0','0','0','belnistrasz SAY_AGGRO_1'),
-('-1129008','Incoming $N - look sharp, friends!','0','0','0','0','9007','belnistrasz SAY_AGGRO_2'),
 ('-1129009','Three minutes left -- I can feel the energy starting to build!  Keep up the solid defense!','0','1','0','0','4504','belnistrasz SAY_3_MIN'),
 ('-1129010','Just two minutes to go!  We''re half way there, but don''t let your guard down!','0','1','0','0','4505','belnistrasz SAY_2_MIN'),
 ('-1129011','One more minute!  Hold on now, the ritual is about to take hold!','0','1','0','0','4506','belnistrasz SAY_1_MIN'),
