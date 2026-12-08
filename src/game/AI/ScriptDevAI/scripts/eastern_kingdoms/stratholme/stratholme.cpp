@@ -848,6 +848,9 @@ void instance_stratholme::DoSpawnScarletGuards(uint8 step, Player* summoner)
     {
         if (Creature* temp = summoner->SummonCreature(npcEntry[i], scarletGuards[index].x, scarletGuards[index].y, scarletGuards[index].z, scarletGuards[index].o, TEMPSPAWN_DEAD_DESPAWN, 0))
         {
+            // The first guard yells that the Scourge broke through
+            if (i == 0)
+                DoScriptText(ScarletEventYells[step], temp);
             temp->SetWalk(false);
             temp->GetMotionMaster()->MovePoint(0, scarletGuards[index + i + 1].x, scarletGuards[index + i + 1].y, scarletGuards[index + i + 1].z);
         }
@@ -960,7 +963,6 @@ void instance_stratholme::DoScarletBastionDefense(uint8 step, Creature* creature
         // Scarlet guards spawned
         case HALL_OF_LIGHTS:
         case INNER_BASTION_2:
-            DoScriptText(ScarletEventYells[step], creature);
             if (Player* player = GetPlayerInMap())
                 DoSpawnScarletGuards(step, player);
             return;
