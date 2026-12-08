@@ -197,11 +197,10 @@ struct npc_belnistraszAI : public npc_escortAI
                             }
                         }
 
-                        m_creature->RemoveAurasDueToSpell(SPELL_IDOL_SHUTDOWN);
-                        SetEscortPaused(false);
+                        // the ritual channel ends with the room shake, then Belnistrasz leaves
+                        DoCastSpellIfCan(m_creature, SPELL_IDOL_ROOM_SHAKE, CAST_INTERRUPT_PREVIOUS);
 
                         // Desactivate the fires on the idol now it is extinguished
-                        DoCastSpellIfCan(m_creature, SPELL_IDOL_ROOM_SHAKE);
                         GameObjectList lOvenFires;
                         for (auto&& gameObjectEntry : aGOList)
                             GetGameObjectListWithEntryInGrid(lOvenFires, m_creature, gameObjectEntry, 40.0f);
@@ -209,6 +208,7 @@ struct npc_belnistraszAI : public npc_escortAI
                         for (auto&& gameObject : lOvenFires)
                             gameObject->SetLootState(GO_JUST_DEACTIVATED);
 
+                        m_creature->ForcedDespawn();
                         break;
                     }
                 }
