@@ -49,11 +49,6 @@ enum
 
     NPC_IDOL_ROOM_SPAWNER           = 8611,
 
-    NPC_WITHERED_BATTLE_BOAR        = 7333,
-    NPC_WITHERED_QUILGUARD          = 7329,
-    NPC_DEATHS_HEAD_GEOMANCER       = 7335,
-    NPC_PLAGUEMAW_THE_ROTTING       = 7356,
-
     GO_BELNISTRASZ_BRAZIER          = 152097,
     GO_IDOL_OVEN_FIRE               = 151951,
     GO_IDOL_CUP_FIRE                = 151952,
@@ -65,10 +60,9 @@ enum
     SPELL_IDOL_SHUTDOWN             = 12774,
     SPELL_IDOL_ROOM_SHAKE           = 12816,
 
-    // summon spells only exist in 1.x
-    // SPELL_SUMMON_1                  = 12694,             // NPC_WITHERED_BATTLE_BOAR
-    // SPELL_SUMMON_2                  = 14802,             // NPC_DEATHS_HEAD_GEOMANCER
-    // SPELL_SUMMON_3                  = 14801,             // NPC_WITHERED_QUILGUARD
+    // cast by the Idol Room Spawner
+    SPELL_IDOL_ROOM_SPAWN_A         = 12694,                // Withered Battle Boars, triggers 14802 (Death's Head Geomancer) and 14801 (Withered Quilguard)
+    SPELL_IDOL_ROOM_SPAWN_END_BOSS  = 12949,                // Plaguemaw the Rotting
 };
 
 static float m_fSpawnerCoord[3][4] =
@@ -119,44 +113,9 @@ struct npc_belnistraszAI : public npc_escortAI
         ScriptedAI::AttackedBy(pAttacker);
     }
 
-    void SpawnerSummon(Creature* pSummoner)
-    {
-        if (m_uiRitualPhase > 7)
-        {
-            pSummoner->SummonCreature(NPC_PLAGUEMAW_THE_ROTTING, pSummoner->GetPositionX(), pSummoner->GetPositionY(), pSummoner->GetPositionZ(), pSummoner->GetOrientation(), TEMPSPAWN_TIMED_OOC_DESPAWN, 60000);
-            return;
-        }
-
-        for (int i = 0; i < 4; ++i)
-        {
-            uint32 uiEntry = 0;
-
-            // ref
-            float angle = 2.0f * M_PI_F * rand_norm_f();
-            float fX, fZ, fY;
-            pSummoner->GetClosePoint(fX, fZ, fY, 0.0f, 2.0f, angle);
-
-            switch (i)
-            {
-                case 0:
-                case 1:
-                    uiEntry = NPC_WITHERED_BATTLE_BOAR;
-                    break;
-                case 2:
-                    uiEntry = NPC_WITHERED_QUILGUARD;
-                    break;
-                case 3:
-                    uiEntry = NPC_DEATHS_HEAD_GEOMANCER;
-                    break;
-            }
-
-            pSummoner->SummonCreature(uiEntry, fX, fZ, fY, 0.0f, TEMPSPAWN_TIMED_OOC_DESPAWN, 60000);
-        }
-    }
-
     void JustSummoned(Creature* pSummoned) override
     {
-        SpawnerSummon(pSummoned);
+        pSummoned->CastSpell(pSummoned, m_uiRitualPhase > 7 ? SPELL_IDOL_ROOM_SPAWN_END_BOSS : SPELL_IDOL_ROOM_SPAWN_A, TRIGGERED_OLD_TRIGGERED);
     }
 
     void DoSummonSpawner(int32 iType)
