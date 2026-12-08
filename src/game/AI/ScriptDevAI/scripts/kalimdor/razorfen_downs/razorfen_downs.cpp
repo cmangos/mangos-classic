@@ -65,6 +65,8 @@ enum
     // cast by the Idol Room Spawner
     SPELL_IDOL_ROOM_SPAWN_A         = 12694,                // Withered Battle Boars, triggers 14802 (Death's Head Geomancer) and 14801 (Withered Quilguard)
     SPELL_IDOL_ROOM_SPAWN_END_BOSS  = 12949,                // Plaguemaw the Rotting
+
+    MAX_IDOL_ROOM_WAVES             = 7,
 };
 
 static float m_fSpawnerCoord[3][4] =
@@ -82,11 +84,15 @@ struct npc_belnistraszAI : public npc_escortAI
     {
         m_uiRitualPhase = 0;
         m_uiRitualTimer = 1000;
+        m_uiWaveCount = 0;
+        m_uiWaveTimer = 0;
         Reset();
     }
 
     uint8 m_uiRitualPhase;
     uint32 m_uiRitualTimer;
+    uint8 m_uiWaveCount;
+    uint32 m_uiWaveTimer;
 
     uint32 m_uiFireballTimer;
     uint32 m_uiFrostNovaTimer;
@@ -119,73 +125,69 @@ struct npc_belnistraszAI : public npc_escortAI
 
     void JustSummoned(Creature* pSummoned) override
     {
-        pSummoned->CastSpell(pSummoned, m_uiRitualPhase > 7 ? SPELL_IDOL_ROOM_SPAWN_END_BOSS : SPELL_IDOL_ROOM_SPAWN_A, TRIGGERED_OLD_TRIGGERED);
+        pSummoned->CastSpell(pSummoned, m_uiWaveCount > MAX_IDOL_ROOM_WAVES ? SPELL_IDOL_ROOM_SPAWN_END_BOSS : SPELL_IDOL_ROOM_SPAWN_A, TRIGGERED_OLD_TRIGGERED);
     }
 
-    void DoSummonSpawner(int32 iType)
+    // a wave about every 36 seconds, then Plaguemaw the Rotting 11 seconds after the last one
+    void DoSummonSpawner()
     {
-        m_creature->SummonCreature(NPC_IDOL_ROOM_SPAWNER, m_fSpawnerCoord[iType][0], m_fSpawnerCoord[iType][1], m_fSpawnerCoord[iType][2], m_fSpawnerCoord[iType][3], TEMPSPAWN_TIMED_DESPAWN, 10000);
+        ++m_uiWaveCount;
+        uint32 uiIndex = urand(0, 2);
+        m_creature->SummonCreature(NPC_IDOL_ROOM_SPAWNER, m_fSpawnerCoord[uiIndex][0], m_fSpawnerCoord[uiIndex][1], m_fSpawnerCoord[uiIndex][2], m_fSpawnerCoord[uiIndex][3], TEMPSPAWN_TIMED_DESPAWN, 10000);
+
+        if (m_uiWaveCount < MAX_IDOL_ROOM_WAVES)
+            m_uiWaveTimer = 36000;
+        else if (m_uiWaveCount == MAX_IDOL_ROOM_WAVES)
+            m_uiWaveTimer = 11000;
+        else
+            m_uiWaveTimer = 0;
     }
 
     void WaypointReached(uint32 uiPointId) override
     {
         if (uiPointId == 24)
-        {
-            DoScriptText(SAY_BELNISTRASZ_START_RIT, m_creature);
             SetEscortPaused(true);
-        }
     }
 
     void UpdateEscortAI(const uint32 uiDiff) override
     {
         if (HasEscortState(STATE_ESCORT_PAUSED))
         {
+            if (m_uiWaveTimer)
+            {
+                if (m_uiWaveTimer <= uiDiff)
+                    DoSummonSpawner();
+                else
+                    m_uiWaveTimer -= uiDiff;
+            }
+
             if (m_uiRitualTimer < uiDiff)
             {
                 switch (m_uiRitualPhase)
                 {
                     case 0:
+                        DoScriptText(SAY_BELNISTRASZ_START_RIT, m_creature);
                         DoCastSpellIfCan(m_creature, SPELL_IDOL_SHUTDOWN);
-                        m_uiRitualTimer = 1000;
+                        DoSummonSpawner();
+                        m_uiRitualTimer = 60000;
                         break;
                     case 1:
-                        DoSummonSpawner(irand(0, 2));
-                        m_uiRitualTimer = 39000;
+                        DoScriptText(SAY_BELNISTRASZ_3_MIN, m_creature, m_creature);
+                        m_uiRitualTimer = 62000;
                         break;
                     case 2:
-                        DoSummonSpawner(irand(0, 2));
-                        m_uiRitualTimer = 20000;
+                        DoScriptText(SAY_BELNISTRASZ_2_MIN, m_creature, m_creature);
+                        m_uiRitualTimer = 62000;
                         break;
                     case 3:
-                        DoScriptText(SAY_BELNISTRASZ_3_MIN, m_creature, m_creature);
-                        m_uiRitualTimer = 20000;
+                        DoScriptText(SAY_BELNISTRASZ_1_MIN, m_creature, m_creature);
+                        m_uiRitualTimer = 61000;
                         break;
                     case 4:
-                        DoSummonSpawner(irand(0, 2));
-                        m_uiRitualTimer = 40000;
-                        break;
-                    case 5:
-                        DoSummonSpawner(irand(0, 2));
-                        DoScriptText(SAY_BELNISTRASZ_2_MIN, m_creature, m_creature);
-                        m_uiRitualTimer = 40000;
-                        break;
-                    case 6:
-                        DoSummonSpawner(irand(0, 2));
-                        m_uiRitualTimer = 20000;
-                        break;
-                    case 7:
-                        DoScriptText(SAY_BELNISTRASZ_1_MIN, m_creature, m_creature);
-                        m_uiRitualTimer = 40000;
-                        break;
-                    case 8:
-                        DoSummonSpawner(irand(0, 2));
-                        m_uiRitualTimer = 20000;
-                        break;
-                    case 9:
                         DoScriptText(SAY_BELNISTRASZ_FINISH, m_creature, m_creature);
                         m_uiRitualTimer = 3000;
                         break;
-                    case 10:
+                    case 5:
                     {
                         if (Player* pPlayer = GetPlayerForEscort())
                         {
