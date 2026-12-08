@@ -3680,23 +3680,30 @@ void Player::removeSpell(uint32 spell_id, bool disabled, bool learn_low_rank, bo
             if (learn_low_rank)
                 learnSpell(prev_id, false);
         }
-        // if ranked non-stackable spell: need activate lesser rank and update dependence state
-        else if (cur_active && nextId == spell_id)
+        // if ranked spell: need update dependence state of lesser rank if this spell replaced it in spellbook or if lower ranks are kept,
+        // and activate it if this spell replaced it
+        else if (cur_active && (nextId == spell_id || learn_low_rank))
         {
             // need manually update dependence state (learn spell ignore like attempts)
             PlayerSpellMap::iterator prev_itr = m_spells.find(prev_id);
-            if (prev_itr != m_spells.end())
+            if (prev_itr != m_spells.end() && prev_itr->second.state != PLAYERSPELL_REMOVED)
             {
                 PlayerSpell& spell = prev_itr->second;
-                if (spell.dependent != cur_dependent)
+
+                // dependent spells are not saved: lesser rank stays dependent only if this spell was, or another known spell has it as previous rank
+                bool dependent = cur_dependent;
+                for (SpellChainMapNext::const_iterator next_itr = nextMap.lower_bound(prev_id); !dependent && next_itr != nextMap.upper_bound(prev_id); ++next_itr)
+                    dependent = HasSpell(next_itr->second);
+
+                if (spell.dependent != dependent)
                 {
-                    spell.dependent = cur_dependent;
+                    spell.dependent = dependent;
                     if (spell.state != PLAYERSPELL_NEW)
                         spell.state = PLAYERSPELL_CHANGED;
                 }
 
                 // now re-learn if need re-activate
-                if (cur_active && !spell.active && learn_low_rank)
+                if (cur_active && !spell.active && learn_low_rank && nextId == spell_id)
                 {
                     if (addSpell(prev_id, true, false, spell.dependent, spell.disabled))
                     {
