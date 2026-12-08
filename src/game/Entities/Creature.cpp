@@ -1721,6 +1721,9 @@ bool Creature::LoadFromDB(uint32 dbGuid, Map* map, uint32 newGuid, uint32 forced
 
     if (dynguid || newGuid == 0)
         newGuid = map->GenerateLocalLowGuid(cinfo->GetHighGuid(), cinfo->Entry);
+    // a dead copy left in another grid while the spawn grid was unloaded holds the database guid and respawns there
+    else if (map->GetCreature(dbGuid))
+        return false;
 
     CreatureCreatePos pos(map, data->posX, data->posY, data->posZ, data->orientation);
 
