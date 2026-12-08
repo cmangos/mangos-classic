@@ -199,6 +199,19 @@ void OutdoorPvP::RespawnGO(const WorldObject* objRef, ObjectGuid goGuid, bool re
 {
     if (GameObject* go = objRef->GetMap()->GetGameObject(goGuid))
     {
+        if (go->IsSpawnedByDefault())
+        {
+            if (respawn)
+                go->Respawn();
+            else if (go->IsSpawned())
+            {
+                // not ForcedDespawn(): it would replace this timer by the respawn time of the spawn, and save it
+                go->SetRespawnTime(7 * DAY);
+                go->UpdateVisibilityAndView();
+            }
+            return;
+        }
+
         go->SetRespawnTime(7 * DAY);
 
         if (respawn)
