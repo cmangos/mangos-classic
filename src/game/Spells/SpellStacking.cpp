@@ -354,8 +354,10 @@ bool SpellStacker::IsStackableAuraEffect(SpellEntry const* entry, SpellEntry con
     if (nonmui && instance && !IsChanneledSpell(entry) && !IsChanneledSpell(entry2))
         return false; // Forbids multi-ranking and multi-application on rule, exclude channeled spells (like Mind Flay)
 
-    if (multirank && IsPositiveSpell(entry) && IsPositiveSpell(entry2))
-        return false; // Forbids multi-ranking for positive spells
+    // An aura a channel puts on its own target belongs to that channel: each caster keeps its own (not an area aura spread by a channel)
+    const bool channelAura = (IsChanneledSpell(entry) || IsChanneledSpell(entry2)) && !HasAreaAuraEffect(entry) && !HasAreaAuraEffect(entry2);
+    if (multirank && !channelAura && IsPositiveSpell(entry) && IsPositiveSpell(entry2))
+        return false; // Forbids multi-ranking for positive spells, except channel auras
 
     return true;
 }
