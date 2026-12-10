@@ -74,7 +74,7 @@ Some events such as EVENT_T_AGGRO, EVENT_T_DEATH, EVENT_T_SPAWNED, and EVENT_T_E
 4   EVENT_T_AGGRO                       NONE                                                                    Expires ONLY upon the NPC's INITIAL Aggro at the Start of Combat (Does NOT Repeat) and Only Resets on Spawn or Evade.
 5   EVENT_T_KILL                        RepeatMin, RepeatMax, PlayerOnly, unused                                Expires upon Killing a Player. Will Repeat Check between (Param1) and (Param2). This Event Will Not Trigger Again Until Repeat Timer Expires. Param3 restricts trigger to players only.
 6   EVENT_T_DEATH                       ConditionId, unused, unused, unused                                     Expires on the NPC's Death. (This Triggers At The Moment The NPC Dies) Optionally if ConditionId is provided the event will only trigger if the condition returns true
-7   EVENT_T_EVADE                       NONE                                                                    Expires at the moment the Creature EnterEvadeMode() and Exits Combat.
+7   EVENT_T_EVADE                       LeashOnly, unused, unused, unused                                       Expires at the moment the Creature EnterEvadeMode() and Exits Combat. If (Param1) is 1, it expires only on a leash evade, just before it.
 8   EVENT_T_SPELLHIT                    SpellID, Schoolmask*, RepeatMin, RepeatMax                              Expires upon Spell Hit of the NPC. When (param1) is set, it is the specific Spell ID used as the trigger. With (param2) specified, the expiration is limited to specific spell schools (-1 for all) and Spell ID value is ignored. Will repeat Event Conditions Check between every (Param3) and (Param4). Only A Spell ID or Spell School may be Specified but NOT both.
 9   EVENT_T_RANGE                       MinDist, MaxDist, RepeatMin, RepeatMax                                  Expires when the Highest Threat Target Distance is Greater than (Param1) and Less than (Param2). Will repeat between every (Param3) and (Param4) if Event Conditions Are Still Met.
 10  EVENT_T_OOC_LOS                     NoHostile, MaxRange, RepeatMin, RepeatMax, PlayerOnly, ConditionId      Expires when a unit moves within distance (MaxAllowedRange) of the NPC. If (Param1) is 0 it will expire only when unit is hostile, If (Param1) is 1 it will expire only when unit is friendly. This depends generally on faction relations. Will repeat every (Param3) and (Param4). Does NOT expire when the NPC is in combat.
@@ -266,6 +266,8 @@ This is commonly used for NPC's who have a Yell or Spell Cast when they Die.
 ------------------
 7 = EVENT_T_EVADE:
 ------------------
+Parameter 1: LeashOnly - Setting it to 1 will cause event only to trigger when the NPC evades because it went past its leash (creature_template.Leash), just before the evade.
+
 COMBAT ONLY - This Event Expires when the Scripted NPC Evades Combat (EnterEvadeMode).
 This is commonly used for NPC's who use phases, allows you to reset their phase to 0 on evade to prevent possible strange behavior on Re-Aggro.
 

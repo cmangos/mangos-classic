@@ -46,7 +46,7 @@ enum EventAI_Type
     EVENT_T_AGGRO                   = 4,                    // NONE
     EVENT_T_KILL                    = 5,                    // RepeatMin, RepeatMax, PlayerOnly (1)
     EVENT_T_DEATH                   = 6,                    // ConditionId
-    EVENT_T_EVADE                   = 7,                    // NONE
+    EVENT_T_EVADE                   = 7,                    // LeashOnly (1)
     EVENT_T_SPELLHIT                = 8,                    // SpellID, School, RepeatMin, RepeatMax
     EVENT_T_RANGE                   = 9,                    // MinDist, MaxDist, RepeatMin, RepeatMax
     EVENT_T_OOC_LOS                 = 10,                   // NoHostile, MaxRange, RepeatMin, RepeatMax, PlayerOnly, ConditionId
@@ -657,6 +657,11 @@ struct CreatureEventAI_Event
         {
             uint32 conditionId;
         } death;
+        // EVENT_T_EVADE                                    = 7
+        struct
+        {
+            uint32 leashOnly;                               // 1: only when the creature evades because it went past its leash
+        } evade;
         // EVENT_T_SPELLHIT                                 = 8
         struct
         {
@@ -875,6 +880,7 @@ class CreatureEventAI : public CreatureAI
         void JustReachedHome() override;
         void EnterCombat(Unit* enemy) override;
         void EnterEvadeMode() override;
+        void OnLeash() override;
         void JustDied(Unit* killer) override;
         void KilledUnit(Unit* victim) override;
         void JustSummoned(Creature* summoned) override;

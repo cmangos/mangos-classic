@@ -420,6 +420,12 @@ void CreatureEventAIMgr::LoadCreatureEventAI_Scripts()
                 case EVENT_T_EVADE:
                 case EVENT_T_REACHED_HOME:
                 {
+                    if (temp.event_type == EVENT_T_EVADE && temp.evade.leashOnly > 1)
+                    {
+                        sLog.outErrorEventAI("Creature %d using event %u: param1 (LeashOnly: %u) must be 0 or 1. Setting it to 0.", keyField, eventId, temp.evade.leashOnly);
+                        temp.evade.leashOnly = 0;
+                    }
+
                     if (temp.event_flags & EFLAG_REPEATABLE)
                     {
                         sLog.outErrorEventAI("Creature %d has EFLAG_REPEATABLE set. Event can never be repeatable. Removing flag for event %u.", keyField, eventId);
