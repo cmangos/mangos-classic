@@ -15220,6 +15220,10 @@ void Player::_LoadQuestStatus(std::unique_ptr<QueryResult> queryResult)
                 questStatusData.m_rewarded = (fields[2].GetUInt8() > 0);
                 questStatusData.m_explored = (fields[3].GetUInt8() > 0);
 
+                // once rewarded, a quest that is not repeatable stays complete, whatever status was saved for it
+                if (questStatusData.m_rewarded && !pQuest->IsRepeatable())
+                    questStatusData.m_status = QUEST_STATUS_COMPLETE;
+
                 time_t quest_time = time_t(fields[4].GetUInt64());
 
                 if (pQuest->HasSpecialFlag(QUEST_SPECIAL_FLAG_TIMED) && !GetQuestRewardStatus(quest_id) && questStatusData.m_status != QUEST_STATUS_NONE)
