@@ -368,6 +368,7 @@ UPDATE spell_template SET EffectBonusCoefficient1=0.1 WHERE Id IN (11426,13031,1
 UPDATE spell_template SET EffectBonusCoefficient1=0.4485 WHERE Id IN (3698,3699,3700,11693,11694,11695); -- Health Funnel
 UPDATE spell_template SET EffectBonusCoefficient1=0.31395 WHERE Id IN (755); -- Health Funnel Rank 1 (level 12)
 UPDATE spell_template SET EffectBonusCoefficient1=0.33 WHERE Id IN (7001,27873,27874); -- Lightwell Renew
+UPDATE spell_template SET DmgClass=1 WHERE Id IN (24427); -- Diamond Flask: healing bonuses apply to its heal over time
 
 UPDATE spell_template SET EffectBonusCoefficientFromAP1=0.03 WHERE Id IN (703,8631,8632,8633,11289,11290); -- Garrote
 -- UPDATE spell_template SET EffectBonusCoefficientFromAP1=0.2 WHERE Id IN (1495,14269,14270,14271); -- Mongoose Bite
