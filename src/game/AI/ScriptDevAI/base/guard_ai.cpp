@@ -98,6 +98,14 @@ void guardAI::DoReplyToTextEmote(uint32 textEmote)
     }
 }
 
+void guardAI_orgrimmar::Aggro(Unit* who)
+{
+    guardAI::Aggro(who);
+
+    if (roll_chance_i(10))
+        DoBroadcastText(SAY_GUARD_ORGRIMMAR_AGGRO, m_creature, who);
+}
+
 void guardAI_orgrimmar::ReceiveEmote(Player* player, uint32 textEmote)
 {
     if (player->GetTeam() == HORDE)
