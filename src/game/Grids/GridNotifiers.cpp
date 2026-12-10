@@ -234,7 +234,13 @@ bool MaNGOS::AnyAssistCreatureInRangeCheck::operator()(Creature* u)
     if (u == i_funit)
         return false;
 
-    if (!u->CanAssistInCombatAgainst(i_funit, i_enemy))
+    // without an enemy, only living allies of the sender qualify
+    if (!i_enemy)
+    {
+        if (!u->IsAlive() || !u->CanAssist(i_funit))
+            return false;
+    }
+    else if (!u->CanAssistInCombatAgainst(i_funit, i_enemy))
         return false;
 
     // too far
