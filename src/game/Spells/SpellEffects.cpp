@@ -686,7 +686,7 @@ void Spell::EffectDummy(SpellEffectIndex eff_idx)
                                 // Chose this route so that whole proc system doesnt have to run
                                 // IDs are in reverse order because its more likely someone will have max rank
                                 float chance = 0.f;
-                                uint32 entrapmentIDs[] = { 19388 , 19387, 19184 };
+                                uint32 entrapmentIDs[] = { 19390, 19389, 19388, 19387, 19184 };
                                 for (uint32 spellId : entrapmentIDs)
                                     if (SpellAuraHolder* holder = m_caster->GetSpellAuraHolder(spellId))
                                     {
