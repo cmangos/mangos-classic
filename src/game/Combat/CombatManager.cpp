@@ -32,9 +32,17 @@ CombatManager::CombatManager(Unit* owner) : m_owner(owner), m_evadeTimer(0), m_e
 /*
     Creature Evade Timer & Leash range
 
-    1) Leash timer 15 sec if creature can reach you
-    - Timer will be reset upon if player deals damage or if creature does damage to player
-    - Only direct damage will reset damage
+    1) Leash timer if creature can reach you: Pursuit of creature_template, 15 sec by default
+    - Timer starts when the creature enters combat
+    - Timer is reset when the creature is attacked: a melee swing at it (even one that misses),
+      direct damage it takes (not periodic damage or damage shields), a hostile spell that reaches it
+    - Timer is also reset when a unit in its threat list gets a direct heal or another helpful spell,
+      when a creature linked to it (creature_linking) aggroes, and on its own melee swing once it
+      has stood still for 3 sec and its victim is not moving
+    - Damage the creature deals does not reset the timer: a creature that keeps hitting a victim
+      running away evades once the timer runs out
+    - Once the timer has run out, the creature evades as soon as its victim is farther than
+      LeashRadius from where the creature stood at the last reset
 
     2) There is no timer for creature that cannot reach you
     - Creature appears to be evading while it cannot reach you so player cannot deal any damage
