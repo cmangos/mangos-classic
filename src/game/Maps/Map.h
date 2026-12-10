@@ -184,6 +184,7 @@ class Map : public GridRefManager<NGridType>
         void LoadGrid(float x, float y);
         bool UnloadGrid(const uint32& x, const uint32& y, bool pForce);
         virtual void UnloadAll(bool pForce);
+        virtual bool CanUnloadGrids() const;
 
         void ResetGridExpiry(NGridType& grid, float factor = 1) const
         {
@@ -582,6 +583,8 @@ class DungeonMap : public Map
         bool Reset(InstanceResetMethod method);
         void PermBindAllPlayers(Player* player = nullptr);
         void UnloadAll(bool pForce) override;
+        // grids stay loaded while the instance exists: its scripts and door states rely on objects created once
+        bool CanUnloadGrids() const override { return false; }
         void SendResetWarnings(uint32 timeLeft) const;
         void SetResetSchedule(bool on);
         uint32 GetMaxPlayers() const;

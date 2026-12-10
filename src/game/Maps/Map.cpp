@@ -399,7 +399,7 @@ void Map::EnsureGridCreated(const GridPair& p)
 {
     if (!getNGrid(p.x_coord, p.y_coord))
     {
-        setNGrid(new NGridType(p.x_coord * MAX_NUMBER_OF_GRIDS + p.y_coord, p.x_coord, p.y_coord, i_gridExpiry, sWorld.getConfig(CONFIG_BOOL_GRID_UNLOAD)),
+        setNGrid(new NGridType(p.x_coord * MAX_NUMBER_OF_GRIDS + p.y_coord, p.x_coord, p.y_coord, i_gridExpiry, CanUnloadGrids()),
                  p.x_coord, p.y_coord);
 
         // build a linkage between this map and NGridType
@@ -1536,6 +1536,11 @@ void Map::UnloadAll(bool pForce)
         ++i;
         UnloadGrid(grid.getX(), grid.getY(), pForce);       // deletes the grid and removes it from the GridRefManager
     }
+}
+
+bool Map::CanUnloadGrids() const
+{
+    return sWorld.getConfig(CONFIG_BOOL_GRID_UNLOAD);
 }
 
 const char* Map::GetMapName() const
