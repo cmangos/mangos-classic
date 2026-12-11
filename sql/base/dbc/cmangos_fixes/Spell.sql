@@ -2,6 +2,11 @@
 -- Spell 24148 should have passive attribute. Without it, items with that spell enchant are declared as invalid when logging in a dead player
 -- Confirmed on later version of the spell
 UPDATE `spell_template` SET `Attributes`=Attributes|0x040 WHERE `Id`=24148;
+-- Spells of item enchantments are passive: they stay through death, and two items with the same enchantment both apply it
+-- Confirmed on later version of the spells
+UPDATE `spell_template` SET `Attributes`=Attributes|0x040 WHERE `Id` IN(7215,7217,7445,7446,7849,9782,9784,13418,15345,15388,15390,15393,15396,15399,15401,15403,15405,15408,15428,15437,15440,15442,15445,15447,15456,15461,15462,15488,15489,16624,24151,24153,24154,24155,24156,24157,24158,24159,25109,25110,25111,25113,29468,29474,29481,29482);
+-- Same kind of enchantment spells, server side in later versions: passive guessed
+UPDATE `spell_template` SET `Attributes`=Attributes|0x040 WHERE `Id` IN(7450,7768,7847,22755,22841,22843,22847,28162,28164,28166);
 
 ALTER TABLE `spell_template` ADD COLUMN `AttributesServerside`  int(11) unsigned NOT NULL DEFAULT '0';
 
