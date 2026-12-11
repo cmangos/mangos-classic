@@ -1650,6 +1650,10 @@ void Pet::_LoadAuras(uint32 timediff)
                 continue;
             }
 
+            // passive auras are not saved: their source applies them again
+            if (IsPassiveSpell(spellproto))
+                continue;
+
             // do not load single target auras (unless they were cast by the player)
             if (casterGuid != GetObjectGuid() && sSpellMgr.IsSingleTargetSpell(spellproto))
                 continue;

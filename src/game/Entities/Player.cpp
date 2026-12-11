@@ -14768,6 +14768,10 @@ void Player::_LoadAuras(std::unique_ptr<QueryResult> queryResult, uint32 timedif
                 continue;
             }
 
+            // passive auras are not saved: their source (spell, talent, item, form) applies them again
+            if (IsPassiveSpell(spellproto))
+                continue;
+
             if (remaintime != -1 && (spellproto->HasAttribute(SPELL_ATTR_EX4_AURA_EXPIRES_OFFLINE) || !IsPositiveSpell(spellproto)))
             {
                 if (remaintime / IN_MILLISECONDS <= int32(timediff))
