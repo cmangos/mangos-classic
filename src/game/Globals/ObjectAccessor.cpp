@@ -204,7 +204,7 @@ ObjectAccessor::AddCorpsesToGrid(GridPair const& gridpair, GridType& grid, Map* 
 {
     Guard guard(i_corpseGuard);
     for (auto& iter : i_player2corpse)
-        if (iter.second->GetGrid() == gridpair)
+        if (iter.second->GetGrid() == gridpair && iter.second->GetMapId() == map->GetId())
         {
             // verify, if the corpse in our instance (add only corpses which are)
             if (map->Instanceable())
