@@ -404,7 +404,7 @@ inline bool SpellCancelsAuraEffect(SpellEntry const* spellInfo, SpellEntry const
     if (auraSpellInfo->HasAttribute(SPELL_ATTR_NO_IMMUNITIES))
         return false;
 
-    for (uint8 i = 0; i < MAX_SPELL_EFFECTS; ++i)
+    for (uint8 i = 0; i < MAX_EFFECT_INDEX; ++i)
     {
         if (spellInfo->Effect[i] != SPELL_EFFECT_APPLY_AURA)
             continue;
