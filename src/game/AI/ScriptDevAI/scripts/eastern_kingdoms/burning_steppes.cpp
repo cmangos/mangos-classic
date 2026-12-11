@@ -97,7 +97,9 @@ struct npc_grark_lorkrubAI : public npc_escortAI, private DialogueHelper
 
     GuidList m_lSearscaleGuidList;
 
-    uint8 m_uiKilledCreatures;
+    GuidSet m_waveSummonGuids;
+
+    uint8 m_uiWave;
     bool m_bIsFirstSearScale;
     bool m_shackled;
 
@@ -105,7 +107,8 @@ struct npc_grark_lorkrubAI : public npc_escortAI, private DialogueHelper
     {
         if (!HasEscortState(STATE_ESCORT_ESCORTING))
         {
-            m_uiKilledCreatures = 0;
+            m_waveSummonGuids.clear();
+            m_uiWave = 0;
             m_bIsFirstSearScale = true;
 
             m_lSearscaleGuidList.clear();
@@ -162,6 +165,7 @@ struct npc_grark_lorkrubAI : public npc_escortAI, private DialogueHelper
             case 12:
                 DoScriptText(SAY_FIRST_AMBUSH_START, m_creature);
                 SetEscortPaused(true);
+                m_uiWave = 1;
 
                 m_creature->SummonCreature(NPC_BLACKROCK_AMBUSHER, -7844.3f, -1521.6f, 139.2f, 0.0f, TEMPSPAWN_TIMED_OOC_DESPAWN, 20000);
                 m_creature->SummonCreature(NPC_BLACKROCK_AMBUSHER, -7860.4f, -1507.8f, 141.0f, 6.0f, TEMPSPAWN_TIMED_OOC_DESPAWN, 20000);
@@ -171,6 +175,7 @@ struct npc_grark_lorkrubAI : public npc_escortAI, private DialogueHelper
             case 24:
                 DoScriptText(SAY_SEC_AMBUSH_START, m_creature);
                 SetEscortPaused(true);
+                m_uiWave = 2;
 
                 m_creature->SummonCreature(NPC_BLACKROCK_AMBUSHER,     -8035.3f, -1222.2f, 135.5f, 5.1f, TEMPSPAWN_TIMED_OOC_DESPAWN, 20000);
                 m_creature->SummonCreature(NPC_FLAMESCALE_DRAGONSPAWN, -8037.5f, -1216.9f, 135.8f, 5.1f, TEMPSPAWN_TIMED_OOC_DESPAWN, 20000);
@@ -178,14 +183,23 @@ struct npc_grark_lorkrubAI : public npc_escortAI, private DialogueHelper
                 m_creature->SummonCreature(NPC_FLAMESCALE_DRAGONSPAWN, -8007.1f, -1219.4f, 140.1f, 3.9f, TEMPSPAWN_TIMED_OOC_DESPAWN, 20000);
                 break;
             case 28:
+                m_uiWave = 3;
                 m_creature->SummonCreature(NPC_SEARSCALE_DRAKE, -7897.8f, -1123.1f, 233.4f, 3.0f, TEMPSPAWN_TIMED_OOC_DESPAWN, 60000);
                 m_creature->SummonCreature(NPC_SEARSCALE_DRAKE, -7898.8f, -1125.1f, 193.9f, 3.0f, TEMPSPAWN_TIMED_OOC_DESPAWN, 60000);
                 m_creature->SummonCreature(NPC_SEARSCALE_DRAKE, -7895.6f, -1119.5f, 194.5f, 3.1f, TEMPSPAWN_TIMED_OOC_DESPAWN, 60000);
                 break;
             case 30:
             {
-                SetEscortPaused(true);
                 DoScriptText(SAY_THIRD_AMBUSH_START, m_creature);
+
+                // The drakes, summoned at point 28, can all be gone already
+                if (m_waveSummonGuids.empty())
+                {
+                    DoScriptText(SAY_THIRD_AMBUSH_END, m_creature);
+                    break;
+                }
+
+                SetEscortPaused(true);
 
                 Player* pPlayer = GetPlayerForEscort();
                 if (!pPlayer)
@@ -263,9 +277,11 @@ struct npc_grark_lorkrubAI : public npc_escortAI, private DialogueHelper
                     // ToDo: this guy should fly in circles above the creature
                 }
                 m_lSearscaleGuidList.push_back(pSummoned->GetObjectGuid());
+                m_waveSummonGuids.insert(pSummoned->GetObjectGuid());
                 break;
 
             default:
+                m_waveSummonGuids.insert(pSummoned->GetObjectGuid());
                 // The hostile mobs should attack the player only
                 if (Player* pPlayer = GetPlayerForEscort())
                     pSummoned->AI()->AttackStart(pPlayer);
@@ -273,28 +289,39 @@ struct npc_grark_lorkrubAI : public npc_escortAI, private DialogueHelper
         }
     }
 
-    void SummonedCreatureJustDied(Creature* /*pSummoned*/) override
+    void SummonedCreatureJustDied(Creature* pSummoned) override
     {
-        ++m_uiKilledCreatures;
+        WaveSummonGone(pSummoned);
+    }
 
-        if (!m_creature->IsAlive())
+    void SummonedCreatureDespawn(Creature* pSummoned) override
+    {
+        WaveSummonGone(pSummoned);
+    }
+
+    // A wave ends once each of its summons died or despawned out of combat
+    void WaveSummonGone(Creature* pSummoned)
+    {
+        if (!m_waveSummonGuids.erase(pSummoned->GetObjectGuid()) || !m_waveSummonGuids.empty())
             return;
 
-        switch (m_uiKilledCreatures)
+        // The drakes can be gone before Grark waits for them at point 30
+        if (!m_creature->IsAlive() || !HasEscortState(STATE_ESCORT_PAUSED))
+            return;
+
+        switch (m_uiWave)
         {
-            case 4:
+            case 1:
                 DoScriptText(SAY_FIRST_AMBUSH_END, m_creature);
-                SetEscortPaused(false);
                 break;
-            case 8:
+            case 2:
                 DoScriptText(SAY_SEC_AMBUSH_END, m_creature);
-                SetEscortPaused(false);
                 break;
-            case 11:
+            case 3:
                 DoScriptText(SAY_THIRD_AMBUSH_END, m_creature);
-                SetEscortPaused(false);
                 break;
         }
+        SetEscortPaused(false);
     }
 
     Creature* GetSpeakerByEntry(uint32 uiEntry) override
