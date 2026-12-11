@@ -80,6 +80,12 @@ enum CreatureGroupFlags
     CREATURE_GROUP_FORMATION_MIRRORING = 0x10, // mirrors position during linear path movement
 };
 
+enum GameObjectGroupFlags // values unused by creature groups, so that a bit has a single meaning
+{
+    // SPAWN_GROUP_DESPAWN_ON_COND_FAIL
+    GAMEOBJECT_GROUP_KEEP_SPAWNS_IN_DUNGEON = 0x20, // in dungeons, only the spawns picked on first spawn are used again, as for creature groups
+};
+
 enum CreatureGroupEvent : uint32
 {
     CREATURE_GROUP_EVENT_AGGRO,
