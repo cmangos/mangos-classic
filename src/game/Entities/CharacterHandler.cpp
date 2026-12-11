@@ -134,6 +134,15 @@ void PlayerbotHolder::HandlePlayerBotLoginCallback(QueryResult* dummy, SqlQueryH
         return;
     }
 
+    // A character that fails to load stays on the session, kicked and never added to the world or the object
+    // accessor. Registering it would save it without a map when the bot logs out.
+    if (sObjectMgr.GetPlayer(bot->GetObjectGuid(), false) != bot)
+    {
+        sLog.outError("Error logging in bot %d, the character failed to load", guid);
+        delete botSession;                                  // logs out and deletes the unloaded player without saving it
+        return;
+    }
+
     bot->RemovePlayerbotMgr();
 
     sRandomPlayerbotMgr.OnPlayerLogin(bot);
