@@ -289,14 +289,15 @@ void SpawnGroup::Spawn(bool forced, bool ignoreRespawntime)
     }
 
     time_t now = time(nullptr);
+    uint32 respawningCount = 0;
     for (auto itr = eligibleGuids.begin(); itr != eligibleGuids.end();)
     {
         if (m_map.GetPersistentState()->GetObjectRespawnTime(GetObjectTypeId(), (*itr)->DbGuid) > now)
         {
             if (!ignoreRespawntime)
             {
-                if (m_entry.MaxCount == 1) // rare mob case - prevent respawn until all are off CD
-                    return;
+                if (m_objects.find((*itr)->DbGuid) == m_objects.end())
+                    ++respawningCount;
                 itr = eligibleGuids.erase(itr);
                 continue;
             }
@@ -305,6 +306,10 @@ void SpawnGroup::Spawn(bool forced, bool ignoreRespawntime)
         }
         ++itr;
     }
+
+    // a spawn waiting for its respawn time counts in MaxCount, so it is not replaced on another spot before then
+    if (m_objects.size() + respawningCount >= m_entry.MaxCount)
+        return;
 
     // TBC has difficulty block here
 
@@ -341,7 +346,7 @@ void SpawnGroup::Spawn(bool forced, bool ignoreRespawntime)
             ++itr;
         }
 
-        eligibleGuids.resize(std::min(eligibleGuids.size(), m_entry.MaxCount - m_objects.size())); // now we have final count for processing
+        eligibleGuids.resize(std::min(eligibleGuids.size(), m_entry.MaxCount - m_objects.size() - respawningCount)); // now we have final count for processing
 
         // pick static and random entry first in dungeons so spawn group logic can decide after
         if (m_map.IsDungeon() && GetObjectTypeId() == TYPEID_UNIT)
