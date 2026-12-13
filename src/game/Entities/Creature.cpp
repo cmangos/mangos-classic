@@ -1934,8 +1934,8 @@ void Creature::SetDeathState(DeathState s)
             m_corpseExpirationTime = GetMap()->GetCurrentClockTime() + std::chrono::seconds(m_corpseDelay); // the max/default time for corpse decay (before creature is looted/AllLootRemovedFromCorpse() is called)
         m_respawnTime = time(nullptr) + m_respawnDelay; // respawn delay (spawntimesecs)
 
-        // always save boss respawn time at death to prevent crash cheating
-        if (sWorld.getConfig(CONFIG_BOOL_SAVE_RESPAWN_TIME_IMMEDIATELY) || IsWorldBoss())
+        // always save boss respawn time at death to prevent crash cheating, and the time of the new spawning system, which keeps none below
+        if (sWorld.getConfig(CONFIG_BOOL_SAVE_RESPAWN_TIME_IMMEDIATELY) || IsWorldBoss() || IsUsingNewSpawningSystem())
             SaveRespawnTime();
 
         if (IsUsingNewSpawningSystem())
@@ -2355,6 +2355,9 @@ bool Creature::CanInitiateAttack() const
 void Creature::SaveRespawnTime()
 {
     if (IsPet() || !HasStaticDBSpawnData())
+        return;
+
+    if (m_respawnTime == std::numeric_limits<time_t>::max()) // new spawning system after death: the time was saved at death
         return;
 
     if (m_respawnTime > time(nullptr) || IsUsingNewSpawningSystem()) // dead (no corpse)

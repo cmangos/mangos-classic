@@ -700,8 +700,8 @@ void GameObject::Update(const uint32 diff)
 
             m_respawnTime = m_spawnedByDefault ? time(nullptr) + m_respawnDelay : 0;
 
-            // if option not set then object will be saved at grid unload
-            if (sWorld.getConfig(CONFIG_BOOL_SAVE_RESPAWN_TIME_IMMEDIATELY))
+            // if option not set then object will be saved at grid unload - except the new spawning system, which keeps no time below
+            if (sWorld.getConfig(CONFIG_BOOL_SAVE_RESPAWN_TIME_IMMEDIATELY) || IsUsingNewSpawningSystem())
                 SaveRespawnTime();
 
             if (IsUsingNewSpawningSystem()) // does not support pooling
@@ -1078,7 +1078,7 @@ bool GameObject::IsMoTransport() const
 
 void GameObject::SaveRespawnTime()
 {
-    if (m_respawnTime > time(nullptr) && m_spawnedByDefault)
+    if (m_respawnTime > time(nullptr) && m_respawnTime != std::numeric_limits<time_t>::max() && m_spawnedByDefault) // max: new spawning system, saved at despawn
         GetMap()->GetPersistentState()->SaveGORespawnTime(GetDbGuid(), m_respawnTime);
 }
 
