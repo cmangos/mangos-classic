@@ -4483,7 +4483,8 @@ void Spell::TakePower()
 
 void Spell::TakeAmmo() const
 {
-    if (m_attackType == RANGED_ATTACK && m_caster->IsPlayer())
+    // SPELL_DAMAGE_CLASS_RANGED alone does not imply use of the ranged weapon (e.g. Blind)
+    if (m_attackType == RANGED_ATTACK && IsRangedSpell() && m_caster->IsPlayer())
     {
         Player* player = static_cast<Player*>(m_caster);
         Item* pItem = player->GetWeaponForAttack(RANGED_ATTACK, true, false);
