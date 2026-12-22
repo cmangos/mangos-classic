@@ -41,8 +41,7 @@ ConfVersion=2024020101
 #        Default:
 #                ---MYSQL---
 #                    hostname;port;username;password;database
-#                    .;somenumber;username;password;database - use named pipes at Windows
-#                        Named pipes: mySQL required adding "enable-named-pipe" to [mysqld] section my.ini
+#                        The hostname is always reached over TCP, localhost included
 #                    .;/path/to/unix_socket;username;password;database - use Unix sockets at Unix/Linux
 #                ---PGSQL---
 #                    hostname;port;username;password;database
