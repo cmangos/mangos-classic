@@ -32,12 +32,6 @@ SqlDelayThread::~SqlDelayThread()
 
 void SqlDelayThread::run()
 {
-#ifndef DO_POSTGRESQL
-#ifndef DO_SQLITE
-    mysql_thread_init();
-#endif
-#endif
-
     const uint32 loopSleepms = 10;
 
     const uint32 pingEveryLoop = m_dbEngine->GetPingIntervall() / loopSleepms;
@@ -57,12 +51,6 @@ void SqlDelayThread::run()
             m_dbEngine->Ping();
         }
     }
-
-#ifndef DO_POSTGRESQL
-#ifndef DO_SQLITE
-    mysql_thread_end();
-#endif
-#endif
 }
 
 void SqlDelayThread::Stop()

@@ -16,10 +16,6 @@
 # Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
 
-include(FetchContent)
-# avoid online check when already downloaded (little speed up)
-set(FETCHCONTENT_UPDATES_DISCONNECTED ON)
-
 if(BUILD_EXTRACTORS AND NOT (BZip2_FOUND OR BZIP2_FOUND))
   add_subdirectory(bzip2)
 endif()

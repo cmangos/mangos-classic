@@ -16,7 +16,7 @@
 # Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 
 # Minimum required cmake version to run the build
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.25)
 cmake_policy(SET CMP0069 NEW)
 
 # Will cache object files if ccache is available
@@ -153,7 +153,6 @@ if(WIN32)
   set(DEV_PROVIDED_LIBS_FOLDER ${CMAKE_SOURCE_DIR}/dep/lib/${DEP_ARCH}_$<CONFIG>)
 
   # Define install rules for provided libs
-  set(BIN_LIBS ${DEV_PROVIDED_LIBS_FOLDER}/libmysql.dll)
   if(PLATFORM MATCHES X86)
     if(MSVC)
       # Only MSVC. TODO:: check why x64 is not provided
@@ -177,74 +176,15 @@ endif()
 set(CMAKE_INSTALL_RPATH ../${LIBS_FOLDER_NAME})
 set(CMAKE_INSTALL_NAME_DIR ${LIBS_DIR})
 
-# Add alternate lib dir for boost on windows
-if(WIN32 AND NOT "$ENV{BOOST_ROOT}" STREQUAL "")
-  set(BOOST_LIBRARYDIR "$ENV{BOOST_LIBRARYDIR}")
-  set(BOOST_LIBRARYDIR "${BOOST_LIBRARYDIR};$ENV{BOOST_ROOT}\\lib\\${DEP_ARCH}")
-  set(BOOST_LIBRARYDIR "${BOOST_LIBRARYDIR};$ENV{BOOST_ROOT}\\stage\\${DEP_ARCH}")
-  set(BOOST_LIBRARYDIR "${BOOST_LIBRARYDIR};$ENV{BOOST_ROOT}\\stage")
-endif()
-
-# Disable Boost auto-linking: find_package gives the libraries to link
-add_definitions(-DBOOST_ALL_NO_LIB)
-set(Boost_NO_BOOST_CMAKE ON)   # should fix build for boost 1.71
-#set(Boost_DEBUG ON)
-
-# In our case use new way to treat BOOST_ROOT environement variable
-if (POLICY CMP0074)
-  cmake_policy(SET CMP0074 NEW)
-endif()
-
-if(POLICY CMP0144)
-  cmake_policy(SET CMP0144 NEW) # find_package() uses upper-case <PACKAGENAME>_ROOT variables
-endif()
-
-if(POLICY CMP0167)
-  cmake_policy(SET CMP0167 NEW)
-endif()
-
-# Find needed packages and if necessery abort if something important is missing
-find_package(Boost 1.70.0 REQUIRED COMPONENTS program_options thread regex serialization filesystem)
-
-if (APPLE)
-    find_package(ICU COMPONENTS uc i18n data REQUIRED)
-    add_library(icuuc ALIAS ICU::uc)
-    add_library(icui18n ALIAS ICU::i18n)
-    add_library(icudata ALIAS ICU::data)
-endif()
-
-if(NOT Boost_FOUND AND (BUILD_GAME_SERVER OR BUILD_LOGIN_SERVER))
-  message(STATUS "BOOST_ROOT = $ENV{BOOST_ROOT}")
-  message(STATUS "BOOST_LIBRARYDIR = $ENV{BOOST_LIBRARYDIR}")
-  if ("$ENV{BOOST_ROOT}" STREQUAL "")
-    message(WARNING "BOOST_ROOT is not set, please set it correctly to your boost folder.")
-  else()
-    if ("$ENV{BOOST_LIBRARYDIR}" STREQUAL "")
-        message(STATUS "Please put all ${DEP_ARCH} boost lib files in $ENV{BOOST_ROOT}\\lib\\${DEP_ARCH} folder")
-        message(STATUS "Or set BOOST_LIBRARYDIR to your boost lib folder.")
-    else()
-        message(STATUS "BOOST_LIBRARYDIR is set, please verify if correct libs files are in that folder.")
-    endif()
-  endif()
-  message(FATAL_ERROR "This project requires boost.  Please install from http://www.boost.org")
-endif()
-
 # Win32 delivered packages
 if(WIN32 AND (BUILD_GAME_SERVER OR BUILD_LOGIN_SERVER OR BUILD_EXTRACTORS))
-  set(MYSQL_INCLUDE_DIR "${CMAKE_SOURCE_DIR}/dep/lib/include/mysql")
-  set(MYSQL_LIBRARY "${CMAKE_SOURCE_DIR}/dep/lib/${DEP_ARCH}_release/libmysql.lib")
-  set(MYSQL_DEBUG_LIBRARY "${CMAKE_SOURCE_DIR}/dep/lib/${DEP_ARCH}_debug/libmysql.lib")
-  set(OPENSSL_INCLUDE_DIR "${CMAKE_SOURCE_DIR}/dep/lib/include")
-  set(OPENSSL_LIBRARIES
-     "${CMAKE_SOURCE_DIR}/dep/lib/${DEP_ARCH}_release/libcrypto.lib"
-     "${CMAKE_SOURCE_DIR}/dep/lib/${DEP_ARCH}_release/libssl.lib"
-     "${CMAKE_SOURCE_DIR}/dep/lib/${DEP_ARCH}_release/legacy.lib"
-  )
-  set(OPENSSL_DEBUG_LIBRARIES
-     "${CMAKE_SOURCE_DIR}/dep/lib/${DEP_ARCH}_debug/libcrypto.lib"
-     "${CMAKE_SOURCE_DIR}/dep/lib/${DEP_ARCH}_debug/libssl.lib"
-     "${CMAKE_SOURCE_DIR}/dep/lib/${DEP_ARCH}_debug/legacy.lib"
-  )
+  # the cache variables of FindOpenSSL, so that it takes the provided libraries and defines the OpenSSL:: targets
+  set(OPENSSL_INCLUDE_DIR "${CMAKE_SOURCE_DIR}/dep/lib/include" CACHE PATH "OpenSSL headers")
+  set(LIB_EAY_DEBUG "${CMAKE_SOURCE_DIR}/dep/lib/${DEP_ARCH}_debug/libcrypto.lib" CACHE FILEPATH "OpenSSL debug crypto library")
+  set(LIB_EAY_RELEASE "${CMAKE_SOURCE_DIR}/dep/lib/${DEP_ARCH}_release/libcrypto.lib" CACHE FILEPATH "OpenSSL crypto library")
+  set(SSL_EAY_DEBUG "${CMAKE_SOURCE_DIR}/dep/lib/${DEP_ARCH}_debug/libssl.lib" CACHE FILEPATH "OpenSSL debug SSL library")
+  set(SSL_EAY_RELEASE "${CMAKE_SOURCE_DIR}/dep/lib/${DEP_ARCH}_release/libssl.lib" CACHE FILEPATH "OpenSSL SSL library")
+  find_package(OpenSSL 3.0 REQUIRED)
 endif()
 
 # *nix-specific packages
@@ -253,8 +193,6 @@ if(UNIX AND (BUILD_GAME_SERVER OR BUILD_LOGIN_SERVER OR BUILD_EXTRACTORS))
     find_package(PostgreSQL REQUIRED)
   elseif(SQLITE)
     find_package(SQLite3 REQUIRED)
-  else()
-    find_package(MySQL REQUIRED)
   endif()
 
   find_package(OpenSSL REQUIRED)

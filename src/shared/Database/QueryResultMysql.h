@@ -23,27 +23,39 @@
 #define QUERYRESULTMYSQL_H
 
 #include "Common.h"
+#include "Database/QueryResult.h"
 
-#ifdef _WIN32
-  #include <WinSock2.h>
-#endif
+#include <string>
+#include <vector>
 
-#include <mysql.h>
+// The rows of a query as text, each value ended by a 0. The strings given by the fields stay valid until the result is
+// deleted or its last row is passed.
+struct MySQLRows
+{
+    static constexpr size_t NULL_VALUE = size_t(-1);
+
+    std::vector<std::string> names;
+    std::vector<Field::DataTypes> types;
+    std::string values;
+    std::vector<size_t> offsets;                            // of each value in values, row after row
+    uint64 rowCount = 0;
+};
 
 class QueryResultMysql : public QueryResult
 {
     public:
-        QueryResultMysql(MYSQL_RES* result, MYSQL_FIELD* fields, uint64 rowCount, uint32 fieldCount);
-
+        explicit QueryResultMysql(MySQLRows&& rows);
         ~QueryResultMysql();
 
         bool NextRow() override;
 
+        std::vector<std::string> const& GetNames() const { return m_rows.names; }
+
     private:
-        enum Field::DataTypes ConvertNativeType(enum_field_types mysqlType) const;
         void EndQuery();
 
-        MYSQL_RES* mResult;
+        MySQLRows m_rows;
+        uint64 m_nextRow;
 };
 #endif
 #endif

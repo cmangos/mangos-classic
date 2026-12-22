@@ -22,52 +22,46 @@
 #ifndef _DATABASEMYSQL_H
 #define _DATABASEMYSQL_H
 
-//#include "Common.h"
 #include "Database.h"
 #include "Policies/Singleton.h"
 
-#include <mysql.h>
+#include <memory>
+
+// The connection to the server. Boost.MySQL and Boost.Asio are only included by DatabaseMysql.cpp.
+class MySQLClient;
 
 // MySQL prepared statement class
 class MySqlPreparedStatement : public SqlPreparedStatement
 {
     public:
-        MySqlPreparedStatement(const std::string& fmt, SqlConnection& conn, MYSQL* mysql);
+        MySqlPreparedStatement(const std::string& fmt, SqlConnection& conn, MySQLClient& client);
         ~MySqlPreparedStatement();
 
         // prepare statement
-        virtual bool prepare() override;
+        bool prepare() override;
 
         // bind input parameters
-        virtual void bind(const SqlStmtParameters& holder) override;
+        void bind(const SqlStmtParameters& holder) override;
 
         // execute DML statement
-        virtual bool execute() override;
-
-    protected:
-        // bind parameters
-        void addParam(unsigned int nIndex, const SqlStmtFieldData& data);
-
-        static enum_field_types ToMySQLType(const SqlStmtFieldData& data, bool& bUnsigned);
+        bool execute() override;
 
     private:
-        void RemoveBinds();
+        struct Data;
 
-        MYSQL* m_pMySQLConn;
-        MYSQL_STMT* m_stmt;
-        MYSQL_BIND* m_pInputArgs;
-        MYSQL_BIND* m_pResult;
-        MYSQL_RES* m_pResultMetadata;
+        MySQLClient& m_client;
+        std::unique_ptr<Data> m_data;
 };
 
 class MySQLConnection : public SqlConnection
 {
     public:
-        MySQLConnection(Database& db) : SqlConnection(db), mMysql(nullptr) {}
+        MySQLConnection(Database& db);
         ~MySQLConnection();
 
-        //! Initializes Mysql and connects to a server.
-        /*! infoString should be formated like hostname;username;password;database. */
+        //! Connects to a server.
+        /*! infoString should be formated like hostname;port;username;password;database, or .;socket;username;password;database
+            for a UNIX socket. */
         bool Initialize(const char* infoString) override;
 
         std::unique_ptr<QueryResult> Query(const char* sql) override;
@@ -85,9 +79,9 @@ class MySQLConnection : public SqlConnection
 
     private:
         bool _TransactionCmd(const char* sql);
-        bool _Query(const char* sql, MYSQL_RES** pResult, MYSQL_FIELD** pFields, uint64* pRowCount, uint32* pFieldCount);
+        bool SetupSession();
 
-        MYSQL* mMysql;
+        std::unique_ptr<MySQLClient> m_client;
 };
 
 class DatabaseMysql : public Database
@@ -95,19 +89,11 @@ class DatabaseMysql : public Database
         friend class MaNGOS::OperatorNew<DatabaseMysql>;
 
     public:
-        DatabaseMysql();
+        DatabaseMysql() {}
         ~DatabaseMysql();
 
-        // must be call before first query in thread
-        void ThreadStart() override;
-        // must be call before finish thread run
-        void ThreadEnd() override;
-
     protected:
-        virtual SqlConnection* CreateConnection() override;
-
-    private:
-        static size_t db_count;
+        SqlConnection* CreateConnection() override;
 };
 
 #endif

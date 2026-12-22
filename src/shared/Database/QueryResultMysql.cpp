@@ -20,16 +20,13 @@
 #ifndef DO_SQLITE
 
 #include "DatabaseEnv.h"
-#include "Util/Errors.h"
 
-QueryResultMysql::QueryResultMysql(MYSQL_RES* result, MYSQL_FIELD* fields, uint64 rowCount, uint32 fieldCount) :
-    QueryResult(rowCount, fieldCount), mResult(result)
+QueryResultMysql::QueryResultMysql(MySQLRows&& rows) :
+    QueryResult(rows.rowCount, uint32(rows.types.size())), m_rows(std::move(rows)), m_nextRow(0)
 {
     mCurrentRow = new Field[mFieldCount];
-    MANGOS_ASSERT(mCurrentRow);
-
     for (uint32 i = 0; i < mFieldCount; ++i)
-        mCurrentRow[i].SetType(ConvertNativeType(fields[i].type));
+        mCurrentRow[i].SetType(m_rows.types[i]);
 }
 
 QueryResultMysql::~QueryResultMysql()
@@ -39,19 +36,23 @@ QueryResultMysql::~QueryResultMysql()
 
 bool QueryResultMysql::NextRow()
 {
-    if (!mResult)
+    if (!mCurrentRow)
         return false;
 
-    MYSQL_ROW row = mysql_fetch_row(mResult);
-    if (!row)
+    if (m_nextRow >= mRowCount)
     {
         EndQuery();
         return false;
     }
 
+    size_t const firstValue = size_t(m_nextRow) * mFieldCount;
     for (uint32 i = 0; i < mFieldCount; ++i)
-        mCurrentRow[i].SetValue(row[i]);
+    {
+        size_t const offset = m_rows.offsets[firstValue + i];
+        mCurrentRow[i].SetValue(offset == MySQLRows::NULL_VALUE ? nullptr : m_rows.values.c_str() + offset);
+    }
 
+    ++m_nextRow;
     return true;
 }
 
@@ -59,43 +60,7 @@ void QueryResultMysql::EndQuery()
 {
     delete[] mCurrentRow;
     mCurrentRow = nullptr;
-
-    if (mResult)
-    {
-        mysql_free_result(mResult);
-        mResult = nullptr;
-    }
 }
 
-enum Field::DataTypes QueryResultMysql::ConvertNativeType(enum_field_types mysqlType) const
-{
-    switch (mysqlType)
-    {
-        case FIELD_TYPE_TIMESTAMP:
-        case FIELD_TYPE_DATE:
-        case FIELD_TYPE_TIME:
-        case FIELD_TYPE_DATETIME:
-        case FIELD_TYPE_YEAR:
-        case FIELD_TYPE_STRING:
-        case FIELD_TYPE_VAR_STRING:
-        case FIELD_TYPE_BLOB:
-        case FIELD_TYPE_SET:
-        case FIELD_TYPE_NULL:
-            return Field::DB_TYPE_STRING;
-        case FIELD_TYPE_TINY:
-        case FIELD_TYPE_SHORT:
-        case FIELD_TYPE_LONG:
-        case FIELD_TYPE_INT24:
-        case FIELD_TYPE_LONGLONG:
-        case FIELD_TYPE_ENUM:
-            return Field::DB_TYPE_INTEGER;
-        case FIELD_TYPE_DECIMAL:
-        case FIELD_TYPE_FLOAT:
-        case FIELD_TYPE_DOUBLE:
-            return Field::DB_TYPE_FLOAT;
-        default:
-            return Field::DB_TYPE_UNKNOWN;
-    }
-}
 #endif
 #endif

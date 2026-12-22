@@ -18,6 +18,9 @@
 # disable warnings for dependencies
 DisableWarnings()
 
+include(FetchContent)
+set(FETCHCONTENT_UPDATES_DISCONNECTED ON)
+
 
 # overwrite target creation macro to add dependencies folder property
 set(SET_DEPENDENCY_PROP TRUE)
@@ -70,6 +73,9 @@ macro(add_custom_target _target)
     endif()
 endmacro()
 add_subdirectory(recastnavigation)
+if (BUILD_GAME_SERVER OR BUILD_LOGIN_SERVER OR BUILD_EXTRACTORS)
+  add_subdirectory(boost)
+endif()
 add_subdirectory(src)
 if (BUILD_EXTRACTORS)
   add_subdirectory(libmpq)
