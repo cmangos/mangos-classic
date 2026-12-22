@@ -239,6 +239,10 @@ bool Corpse::LoadFromDB(uint32 lowguid, Field* fields)
     SetLocationInstanceId(instanceid);
     SetLocationMapId(mapid);
     Relocate(positionX, positionY, positionZ, orientation);
+    SetFloatValue(CORPSE_FIELD_POS_X, positionX);
+    SetFloatValue(CORPSE_FIELD_POS_Y, positionY);
+    SetFloatValue(CORPSE_FIELD_POS_Z, positionZ);
+    SetFloatValue(CORPSE_FIELD_FACING, orientation);
 
     if (!IsPositionValid())
     {
