@@ -250,10 +250,12 @@ elseif(SQLITE AND SQLite3_FOUND)
 endif()
 
 if (WIN32)
-  # Add provided dependency lib to dev folder
-  string(REGEX REPLACE "/" "\\\\" LibFolder ${DEV_PROVIDED_LIBS_FOLDER})
-  add_custom_command(TARGET ${LIBRARY_NAME} POST_BUILD
-    COMMAND xcopy /Y \"${LibFolder}\\*.dll\" \"${DEV_BIN_DIR}\\*.dll\")
+  # Copy the provided dlls to the dev folder, by a target of its own: as a build step of this library, everything that uses
+  # it would have to wait for it
+  add_custom_target(provided_libs ALL
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${DEV_BIN_DIR}"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${BIN_LIBS} "${DEV_BIN_DIR}"
+    VERBATIM)
 endif()
 
 # Specific definition for an issue with boost/stacktrace when building on macOS

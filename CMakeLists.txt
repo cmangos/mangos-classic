@@ -74,6 +74,9 @@ RemoveDuplicateSubstring("${CMAKE_CXX_FLAGS}" CMAKE_CXX_FLAGS)
 
 include(cmake/common.cmake)
 
+# A static library is not linked with the ones it uses: it does not have to wait for them to be built
+set(CMAKE_OPTIMIZE_DEPENDENCIES ON)
+
 # Set RPATH-handing (CMake parameters)
 set(CMAKE_SKIP_BUILD_RPATH FALSE)
 set(CMAKE_BUILD_WITH_INSTALL_RPATH FALSE)
