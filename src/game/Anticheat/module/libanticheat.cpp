@@ -192,7 +192,9 @@ void CleanupFingerprintHistoryCallback(QueryResult *result, uint32 fingerprint)
 
         LoginDatabase.BeginTransaction();
 
-        auto prune = LoginDatabase.CreateStatement(pruneLog, "DELETE FROM system_fingerprint_usage WHERE fingerprint = ? ORDER BY `time` ASC LIMIT ?");
+        auto prune = LoginDatabase.CreateStatement(pruneLog,
+            "DELETE FROM system_fingerprint_usage WHERE id IN (SELECT id FROM "
+            "(SELECT id FROM system_fingerprint_usage WHERE fingerprint = ? ORDER BY `time` ASC LIMIT ?) AS oldest)");
 
         prune.addUInt32(fingerprint);
         prune.addUInt32(pruneCount - history);
