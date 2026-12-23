@@ -20,6 +20,7 @@ DisableWarnings()
 
 include(FetchContent)
 set(FETCHCONTENT_UPDATES_DISCONNECTED ON)
+include(${CMAKE_SOURCE_DIR}/cmake/dependency_origin.cmake)
 
 
 # overwrite target creation macro to add dependencies folder property
@@ -76,6 +77,7 @@ add_subdirectory(recastnavigation)
 if (BUILD_GAME_SERVER OR BUILD_LOGIN_SERVER OR BUILD_EXTRACTORS)
   add_subdirectory(boost)
 endif()
+add_subdirectory(zlib)
 add_subdirectory(src)
 if (BUILD_EXTRACTORS)
   add_subdirectory(libmpq)
