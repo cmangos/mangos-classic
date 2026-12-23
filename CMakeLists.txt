@@ -194,8 +194,6 @@ endif()
 if(UNIX AND (BUILD_GAME_SERVER OR BUILD_LOGIN_SERVER OR BUILD_EXTRACTORS))
   if(POSTGRESQL)
     find_package(PostgreSQL REQUIRED)
-  elseif(SQLITE)
-    find_package(SQLite3 REQUIRED)
   endif()
 
   find_package(OpenSSL REQUIRED)
