@@ -16,10 +16,6 @@
 # Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
 
-if(BUILD_EXTRACTORS AND NOT (BZip2_FOUND OR BZIP2_FOUND))
-  add_subdirectory(bzip2)
-endif()
-
 if (BUILD_GAME_SERVER OR BUILD_LOGIN_SERVER)
   add_subdirectory(gsoap)
 endif()

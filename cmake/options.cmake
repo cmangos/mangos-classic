@@ -16,6 +16,7 @@ option(CMAKE_INTERPROCEDURAL_OPTIMIZATION   "Enable link-time optimizations"    
 option(Boost_USE_STATIC_LIBS                "Link Boost statically"                     ON)
 option(SYSTEM_BOOST                         "Use the Boost installed on the system"     OFF)
 option(SYSTEM_ZLIB                          "Use the zlib installed on the system"      OFF)
+option(SYSTEM_BZIP2                         "Use the bzip2 installed on the system"     OFF)
 set(DEV_BINARY_DIR ${CMAKE_BINARY_DIR} CACHE STRING "Executable directory on Windows")
 
 # TODO: options that should be checked/created:
@@ -48,9 +49,10 @@ message(STATUS
     BOOST_ROOT              Folder of the Boost to use. Boost is downloaded when neither
                                 BOOST_ROOT nor SYSTEM_BOOST is set
     SYSTEM_BOOST            Use the Boost installed on the system
-    ZLIB_ROOT               Folder of the zlib to use. It is downloaded when neither
-                                this nor SYSTEM_ZLIB is set
-    SYSTEM_ZLIB             Use the zlib installed on the system
+    ZLIB_ROOT, BZip2_ROOT   Folder of the zlib or bzip2 to use. They are downloaded
+                                when neither this nor SYSTEM_<name> is set
+    SYSTEM_ZLIB, SYSTEM_BZIP2
+                            Use the one installed on the system
     BUILD_SCRIPTDEV         Build scriptdev. (Disable it to speedup build
                                 in dev mode by not including scripts)
 

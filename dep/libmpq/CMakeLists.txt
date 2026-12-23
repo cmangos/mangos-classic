@@ -21,12 +21,11 @@ add_library(mpqlib STATIC
 
 target_link_libraries(mpqlib
   PRIVATE zlib
-  PRIVATE ${BZIP2_LIBRARIES}
+  PRIVATE cmangos-bzip2
 )
 
 target_include_directories(mpqlib
   PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
-  PRIVATE ${BZIP2_INCLUDE_DIRS}
 )
 
 if(MSVC)

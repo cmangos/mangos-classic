@@ -209,15 +209,6 @@ if(UNIX AND (BUILD_GAME_SERVER OR BUILD_LOGIN_SERVER OR BUILD_EXTRACTORS))
   endif()
 endif()
 
-if(BUILD_EXTRACTORS)
-  find_package(BZip2 QUIET)
-  if(NOT (BZip2_FOUND OR BZIP2_FOUND))
-    # use provided source code
-    set(BZIP2_LIBRARIES "bzip2")
-    message(STATUS "Could not find BZIP2 on your system. The provided sources will be used.")
-  endif()
-endif()
-
 # Find core revision
 if(GIT_EXECUTABLE)
   execute_process(

@@ -80,6 +80,7 @@ endif()
 add_subdirectory(zlib)
 add_subdirectory(src)
 if (BUILD_EXTRACTORS)
+  add_subdirectory(bzip2)
   add_subdirectory(libmpq)
 endif()
 
