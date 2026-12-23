@@ -44,9 +44,17 @@ SQLiteConnection::~SQLiteConnection()
 
 bool SQLiteConnection::Initialize(const char* infoString)
 {
-    if (sqlite3_open(infoString, &mSqlite) != SQLITE_OK)
+    if (strchr(infoString, ';'))
     {
-        sLog.outError("Could not open SQLite database");
+        sLog.outError("This server is built for SQLite: a DatabaseInfo setting is the path of a database file, "
+                      "not a MySQL connection. Build it without -DSQLITE=ON to use MySQL or MariaDB.");
+        return false;
+    }
+
+    // no SQLITE_OPEN_CREATE: a wrong path would give an empty database
+    if (sqlite3_open_v2(infoString, &mSqlite, SQLITE_OPEN_READWRITE, nullptr) != SQLITE_OK)
+    {
+        sLog.outError("Could not open the SQLite database '%s': %s", infoString, sqlite3_errmsg(mSqlite));
         return false;
     }
     // realmd and mangosd share the login database, and each process opens several connections: a statement, the pragmas
@@ -56,8 +64,6 @@ bool SQLiteConnection::Initialize(const char* infoString)
     sqlite3_exec(mSqlite, "PRAGMA synchronous=1;", 0, 0, 0);
     sqlite3_exec(mSqlite, "PRAGMA secure_delete=off;", 0, 0, 0);
     sqlite3_exec(mSqlite, "PRAGMA encoding='UTF-8';", 0, 0, 0);
-
-    Tokens tokens = StrSplit(infoString, ";");
 
     DETAIL_LOG("Connected to SQLite database at %s", infoString);
 
@@ -262,18 +268,10 @@ bool SqlitePreparedStatement::prepare()
 
 void SqlitePreparedStatement::bind(const SqlStmtParameters& holder)
 {
-    if (!isPrepared())
-    {
-        MANGOS_ASSERT(!isPrepared());
-        return;
-    }
+    MANGOS_ASSERT(isPrepared());
 
     // verify if we bound all needed input parameters
-    if (m_nParams != holder.boundParams())
-    {
-        MANGOS_ASSERT(m_nParams != holder.boundParams());
-        return;
-    }
+    MANGOS_ASSERT(m_nParams == holder.boundParams());
 
     unsigned int nIndex = 0; // SQLite uses 1-based index for parameter binding
     SqlStmtParameters::ParameterContainer const& _args = holder.params();
@@ -304,7 +302,7 @@ void SqlitePreparedStatement::addParam(unsigned int nIndex, const SqlStmtFieldDa
             result = sqlite3_bind_int(*m_stmt, nIndex + 1, data.toUint16());
             break;
         case FIELD_UI32:
-            result = sqlite3_bind_int(*m_stmt, nIndex + 1, data.toUint32());
+            result = sqlite3_bind_int64(*m_stmt, nIndex + 1, data.toUint32());
             break;
         case FIELD_UI64:
             result = sqlite3_bind_int64(*m_stmt, nIndex + 1, data.toUint64());
