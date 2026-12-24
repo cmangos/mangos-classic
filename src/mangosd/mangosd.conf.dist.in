@@ -288,8 +288,34 @@ MaxWhoListReturns = 49
 #
 #    LogAppend
 #        Append the new log entries to the same log file instead of clearing/overwriting it at every server start.
+#        Only with LogKeepDays = 0: otherwise the entries of a day are always kept.
 #        Default: 0 - Clear/Overwrite
 #                 1 - Append
+#
+#    LogKeepDays
+#        A new log file every day, kept for this number of days. Server.log is the file of the day; at midnight, or at the
+#        next start, it is renamed to Server_YYYY-MM-DD.log, and the ones that are too old are deleted.
+#        Not for CharLogFile, GmLogFile and RaLogFile, which are kept in one file.
+#        Default: 7 - a week
+#                 0 - one file, never renamed
+#
+#    LogMaxSize
+#        The size a log file can reach, in megabytes. Then its oldest lines are removed to make room for the new ones.
+#        With LogKeepDays, the file of each day can have this size.
+#        Not for CharLogFile, GmLogFile and RaLogFile, where nothing is removed.
+#        Default: 50
+#                 0 - no limit
+#
+#    LogFilterFiles
+#        Log filters that have a file of their own, by name, separated by spaces. The file gets everything the filter is
+#        about, whatever LogLevel, LogFileLevel and the filter show elsewhere.
+#        To look into a problem, not to be left on: some write a lot, several hundred lines per second for combat and
+#        spell_cast, even without a player.
+#        Names: transport_moves, creature_moves, visibility_changes, weather, player_stats, sql_text,
+#               player_moves, periodic_effects, ai_and_movegens, damage, combat, spell_cast,
+#               pathfinding, map_loading, event_ai_dev, db_scripts_dev, conditions
+#        Default: ""                  - none
+#                 "spell_cast combat" - spell_cast.log and combat.log
 #
 #    LogSQL
 #        Enable logging of GM commands - all SQL code will be written to a log file
@@ -426,6 +452,9 @@ MaxWhoListReturns = 49
 ###################################################################################################################
 
 LogAppend = 0
+LogKeepDays = 7
+LogMaxSize = 50
+LogFilterFiles = ""
 LogSQL = 1
 PidFile = ""
 LogLevel = 1

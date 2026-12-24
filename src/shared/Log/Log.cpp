@@ -31,6 +31,7 @@
 #include <cstdarg>
 #include <cstring>
 #include <ctime>
+#include <map>
 #include <sstream>
 
 #include <boost/stacktrace.hpp>
@@ -38,32 +39,6 @@
 #include <cm/log/Log.h>
 
 INSTANTIATE_SINGLETON_1(Log);
-
-LogFilterData logFilterData[LOG_FILTER_COUNT] =
-{
-    { "transport_moves",     "LogFilter_TransportMoves",     true  },
-    { "creature_moves",      "LogFilter_CreatureMoves",      true  },
-    { "visibility_changes",  "LogFilter_VisibilityChanges",  true  },
-    { "",                    "",                             true  },
-    { "weather",             "LogFilter_Weather",            true  },
-    { "player_stats",        "LogFilter_PlayerStats",        false },
-    { "sql_text",            "LogFilter_SQLText",            true  },
-    { "player_moves",        "LogFilter_PlayerMoves",        true  },
-    { "periodic_effects",    "LogFilter_PeriodicAffects",    false },
-    { "ai_and_movegens",     "LogFilter_AIAndMovegens",      false },
-    { "damage",              "LogFilter_Damage",             false },
-    { "combat",              "LogFilter_Combat",             false },
-    { "spell_cast",          "LogFilter_SpellCast",          false },
-    { "db_stricted_check",   "LogFilter_DbStrictedCheck",    true  },
-    { "",                    "",                             true  },
-    { "",                    "",                             true  },
-    { "pathfinding",         "LogFilter_Pathfinding",        true  },
-    { "map_loading",         "LogFilter_MapLoading",         true  },
-    { "event_ai_dev",        "LogFilter_EventAiDev",         true  },
-    { "",                    "",                             true  },
-    { "db_scripts_dev",      "LogFilter_DbScriptDev",        true  },
-    { "conditions",          "LogFilter_Conditions",         true  },
-};
 
 using cm::log::Channel;
 using cm::log::Color;
@@ -82,6 +57,13 @@ namespace
     LogLevel ToLogLevel(int32 level)
     {
         return LogLevel(std::clamp<int32>(level, LOG_LVL_MINIMAL, LOG_LVL_DEBUG));
+    }
+
+    // LogMaxSize, in bytes
+    size_t MaxFileSize()
+    {
+        int32 const megabytes = sConfig.GetIntDefault("LogMaxSize", 50);
+        return megabytes > 0 ? size_t(std::min(megabytes, 2000)) << 20 : 0;
     }
 
     // LogColors: "normal details debug error", numbers from 0 to 14
@@ -148,6 +130,14 @@ struct Log::Outputs
     Channel ra        = log.channel("ra", "", true);
     Channel packets   = log.channel("packets", "", true);
     Channel custom    = log.channel("custom", "", true);
+
+    // for each filter with a file: what is shown everywhere, and what the filter leaves to the file only
+    struct FilterChannels
+    {
+        Channel shown;
+        Channel hidden;
+    };
+    std::map<LogFilters, FilterChannels> filters;
 };
 
 // The text of a function that takes a format and its arguments
@@ -158,7 +148,7 @@ struct Log::Outputs
     va_end(ap)
 
 Log::Log() :
-    m_logLevel(LOG_LVL_MINIMAL), m_logFileLevel(LOG_LVL_MINIMAL), m_hasLogFile(false), m_includeTime(false), m_logFilter(0),
+    m_logLevel(LOG_LVL_MINIMAL), m_logFileLevel(LOG_LVL_MINIMAL), m_hasLogFile(false), m_includeTime(false), m_logFilter(0), m_filterFiles(0),
     m_charLog_Dump(false), m_gmlog_per_account(false)
 {
     Initialize();
@@ -245,14 +235,15 @@ void Log::Initialize()
     openLogFile("WorldLogFile", "WorldLogTimestamp", "packets");
     openLogFile("CustomLogFile", nullptr, "custom");
 
+    openFilterFiles();
+
     // The lines before a crash are the ones that matter
     m_outputs->log.save_on_crash();
 
     m_logFilter = 0;
-    for (int i = 0; i < LOG_FILTER_COUNT; ++i)
-        if (*logFilterData[i].name)
-            if (sConfig.GetBoolDefault(logFilterData[i].configName, logFilterData[i].defaultState))
-                m_logFilter |= (1 << i);
+    for (LogFilterData const& data : logFilterData)
+        if (sConfig.GetBoolDefault(data.configName, data.defaultState))
+            m_logFilter |= data.filter;
 
     // Char log settings
     m_charLog_Dump = sConfig.GetBoolDefault("CharLogDump", false);
@@ -286,6 +277,17 @@ void Log::openLogFile(char const* configFileName, char const* configTimeStampFla
         file.pattern = FILE_PATTERN;
         file.level = ToLevel(m_logFileLevel);
         file.append = sConfig.GetBoolDefault("LogAppend", false);
+    }
+
+    // The journals (what characters, game masters and remote consoles did) are never deleted
+    int32 const days = sConfig.GetIntDefault("LogKeepDays", 7);
+    bool const journal = channel && (strcmp(channel, "char") == 0 || strcmp(channel, "gm") == 0 || strcmp(channel, "ra") == 0);
+    if (!journal)
+        file.max_bytes = MaxFileSize();
+    if (days > 0 && !journal)
+    {
+        file.rotation = cm::log::Daily{ uint16(std::min(days, 3650)) };
+        file.append = true;
     }
 
     std::string why;
@@ -326,6 +328,42 @@ std::string Log::GetTimestampStr()
     if (snRes < 0 || snRes >= sizeof(buf))
         return "";
     return std::string(buf);
+}
+
+// LogFilterFiles: the names of the filters that have a file of their own, "spell_cast combat" for spell_cast.log and combat.log
+void Log::openFilterFiles()
+{
+    m_filterFiles = 0;
+    std::istringstream names(sConfig.GetStringDefault("LogFilterFiles"));
+    std::string name;
+    while (names >> name)
+    {
+        auto const data = std::find_if(std::begin(logFilterData), std::end(logFilterData), [&](LogFilterData const& one) { return name == one.name; });
+        // What db_stricted_check is about are database errors, in DBErrorLogFile
+        if (data == std::end(logFilterData) || data->filter == LOG_FILTER_DB_STRICTED_CHECK)
+        {
+            outError("LogFilterFiles: \"%s\" is not a log filter that can have a file", name.c_str());
+            continue;
+        }
+
+        cm::log::FileOptions file;
+        file.path = m_logsDir + name + ".log";
+        file.level = Level::debug;
+        file.pattern = "%Y-%m-%d %H:%M:%S %v";
+        file.channels = { name, name + " hidden" };
+        file.max_bytes = MaxFileSize();
+        if (int32 const days = sConfig.GetIntDefault("LogKeepDays", 7); days > 0)
+            file.rotation = cm::log::Daily{ uint16(std::min(days, 3650)) };
+
+        std::string why;
+        if (!m_outputs->log.add_file(file, &why))
+        {
+            outError("LogFilterFiles: cannot open the log file: %s", why.c_str());
+            continue;
+        }
+        m_outputs->filters[data->filter] = { m_outputs->log.channel(name), m_outputs->log.channel(name + " hidden", "", true) };
+        m_filterFiles |= data->filter;
+    }
 }
 
 void Log::Flush()
@@ -423,6 +461,20 @@ void Log::outDebug(const char* str, ...)
 
     LOG_TEXT(text, str);
     m_outputs->log.write(Level::debug, text);
+}
+
+void Log::outFiltered(LogLevel level, LogFilters filter, const char* str, ...)
+{
+    if (!str || !IsLogged(level, filter))
+        return;
+
+    LOG_TEXT(text, str);
+    auto const file = m_outputs->filters.find(filter);
+    bool const hasFile = file != m_outputs->filters.end();
+    if (!HasLogFilter(filter))
+        m_outputs->log.write(hasFile ? file->second.shown : Channel(), ToLevel(level), text);
+    else if (hasFile)
+        m_outputs->log.write(file->second.hidden, ToLevel(level), text);
 }
 
 void Log::outCommand(uint32 account, const char* str, ...)

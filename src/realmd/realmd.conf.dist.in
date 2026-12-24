@@ -66,6 +66,18 @@ ConfVersion=2021031501
 #        Default: "Realmd.log"
 #                 "" - empty name disable creating log file
 #
+#    LogKeepDays
+#        A new log file every day, kept for this number of days. Realmd.log is the file of the day; at midnight, or at the
+#        next start, it is renamed to Realmd_YYYY-MM-DD.log, and the ones that are too old are deleted.
+#        Default: 7 - a week
+#                 0 - one file, cleared at every start
+#
+#    LogMaxSize
+#        The size a log file can reach, in megabytes. Then its oldest lines are removed to make room for the new ones.
+#        With LogKeepDays, the file of each day can have this size.
+#        Default: 50
+#                 0 - no limit
+#
 #    LogTimestamp
 #        Logfile with timestamp of server start in name
 #        Default: 0 - no timestamp in name
@@ -134,6 +146,8 @@ PidFile = ""
 LogLevel = 0
 LogTime = 0
 LogFile = "Realmd.log"
+LogKeepDays = 7
+LogMaxSize = 50
 LogTimestamp = 0
 LogFileLevel = 0
 LogColors = ""

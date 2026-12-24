@@ -4097,9 +4097,8 @@ bool ChatHandler::HandleServerLogFilterCommand(char* args)
     if (!*args)
     {
         SendSysMessage(LANG_LOG_FILTERS_STATE_HEADER);
-        for (int i = 0; i < LOG_FILTER_COUNT; ++i)
-            if (*logFilterData[i].name)
-                PSendSysMessage("  %-20s = %s", logFilterData[i].name, GetOnOffStr(sLog.HasLogFilter(1 << i)));
+        for (LogFilterData const& data : logFilterData)
+            PSendSysMessage("  %-20s = %s", data.name, GetOnOffStr(sLog.HasLogFilter(data.filter)));
         return true;
     }
 
@@ -4123,15 +4122,12 @@ bool ChatHandler::HandleServerLogFilterCommand(char* args)
     }
 
     size_t _len = strlen(filtername);
-    for (int i = 0; i < LOG_FILTER_COUNT; ++i)
+    for (LogFilterData const& data : logFilterData)
     {
-        if (!*logFilterData[i].name)
-            continue;
-
-        if (!strncmp(filtername, logFilterData[i].name, _len))
+        if (!strncmp(filtername, data.name, _len))
         {
-            sLog.SetLogFilter(LogFilters(1 << i), value);
-            PSendSysMessage("  %-20s = %s", logFilterData[i].name, GetOnOffStr(value));
+            sLog.SetLogFilter(data.filter, value);
+            PSendSysMessage("  %-20s = %s", data.name, GetOnOffStr(value));
             return true;
         }
     }
