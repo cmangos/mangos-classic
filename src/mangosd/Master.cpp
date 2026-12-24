@@ -29,6 +29,7 @@
 #include "Util/Timer.h"
 #include "SystemConfig.h"
 #include "CliRunnable.h"
+#include "Chat/Chat.h"
 #include "RASocket.h"
 #include "Util/Util.h"
 #include "revision_sql.h"
@@ -169,6 +170,9 @@ int Master::Run()
     ///- Catch termination signals
     _HookSignals();
 
+    ///- The names of the commands for the console, read before the world thread uses their table
+    std::vector<std::string> const commandNames = CliHandler(0, SEC_CONSOLE, [](char const*) {}).GetCommandNames();
+
     ///- Launch WorldRunnable thread
     MaNGOS::Thread world_thread(new WorldRunnable);
     world_thread.setPriority(MaNGOS::Priority_Highest);
@@ -192,7 +196,7 @@ int Master::Run()
 #endif
     {
         ///- Launch CliRunnable thread
-        cliThread = new MaNGOS::Thread(new CliRunnable);
+        cliThread = new MaNGOS::Thread(new CliRunnable(commandNames));
     }
 
     ///- Handle affinity for multiple processors and process priority on Windows
@@ -333,28 +337,32 @@ int Master::Run()
 
     if (cliThread)
     {
+        if (sLog.CloseConsole())
+            cliThread->wait();
 #ifdef _WIN32
-        // send keyboard input to safely unblock the CLI thread that is waiting for an user input
-        HANDLE hStdIn = GetStdHandle(STD_INPUT_HANDLE);
-        INPUT_RECORD ir[2] = { 0 };
+        else
+        {
+            // send keyboard input to safely unblock the CLI thread that is waiting for an user input
+            HANDLE hStdIn = GetStdHandle(STD_INPUT_HANDLE);
+            INPUT_RECORD ir[2] = { 0 };
 
-        ir[0].EventType = KEY_EVENT;
-        ir[0].Event.KeyEvent.bKeyDown = TRUE;
-        ir[0].Event.KeyEvent.wRepeatCount = 1;
-        ir[0].Event.KeyEvent.uChar.AsciiChar = VK_RETURN;
-        ir[0].Event.KeyEvent.dwControlKeyState = 0;
+            ir[0].EventType = KEY_EVENT;
+            ir[0].Event.KeyEvent.bKeyDown = TRUE;
+            ir[0].Event.KeyEvent.wRepeatCount = 1;
+            ir[0].Event.KeyEvent.uChar.AsciiChar = VK_RETURN;
+            ir[0].Event.KeyEvent.dwControlKeyState = 0;
 
-        ir[1] = ir[0];
-        ir[1].Event.KeyEvent.bKeyDown = FALSE;
+            ir[1] = ir[0];
+            ir[1].Event.KeyEvent.bKeyDown = FALSE;
 
-        DWORD dwNumWrtn = -1;
-        WriteConsoleInput(hStdIn, ir, 2, &dwNumWrtn);
+            DWORD dwNumWrtn = -1;
+            WriteConsoleInput(hStdIn, ir, 2, &dwNumWrtn);
 
-        cliThread->wait();
+            cliThread->wait();
+        }
 #else
-
-        cliThread->destroy();
-
+        else
+            cliThread->destroy();
 #endif
 
         delete cliThread;

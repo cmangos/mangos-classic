@@ -883,6 +883,9 @@ class CliHandler : public ChatHandler
         AccountTypes GetAccessLevel() const override;
         bool isAvailable(ChatCommand const& cmd) const override;
         void SendSysMessage(const char* str) override;
+
+        // The whole names of the commands that this handler can use: "account set password"
+        std::vector<std::string> GetCommandNames();
         std::string GetNameLink() const override;
         bool needReportToTarget(Player* chr) const override;
         LocaleConstant GetSessionDbcLocale() const override;

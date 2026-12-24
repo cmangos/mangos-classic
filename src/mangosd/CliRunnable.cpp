@@ -33,6 +33,9 @@
 #include "Maps/MapManager.h"
 #include "Entities/Player.h"
 #include "Chat/Chat.h"
+#include "Util/ProgressBar.h"
+
+#include <memory>
 
 void utf8print(const char* str)
 {
@@ -81,19 +84,68 @@ int kb_hit_return()
 }
 #endif
 
+/// The line to type commands that stays under the log, where the terminal allows it
+bool CliRunnable::OpenConsole()
+{
+    auto const run = [](std::string const& line)
+    {
+        if (line.find_first_not_of(' ') == std::string::npos)
+            return;
+
+        // The answer comes in pieces: shown line by line
+        auto const answer = std::make_shared<std::string>();
+        auto const print = [answer](char const* str)
+        {
+            for (; *str; ++str)
+            {
+                if (*str == '\n')
+                {
+                    sLog.outConsole(*answer);
+                    answer->clear();
+                }
+                else if (*str != '\r')
+                    *answer += *str;
+            }
+        };
+        sWorld.QueueCliCommand(new CliCommandHolder(0, SEC_CONSOLE, line.c_str(), print, nullptr));
+    };
+
+    // The next word only: "server i" -> "server info"
+    auto const complete = [commands = m_commands](std::string const& line)
+    {
+        std::vector<std::string> found;
+        for (std::string const& name : commands)
+            if (name.size() > line.size() && name.compare(0, line.size(), line) == 0)
+                found.push_back(name.substr(0, name.find(' ', line.size() + (line.empty() ? 0 : 1))));
+        return found;
+    };
+
+    if (!sLog.OpenConsole(run, complete))
+        return false;
+
+    // It would be drawn over the line
+    BarGoLink::SetOutputState(false);
+    return true;
+}
+
 /// %Thread start
 void CliRunnable::run()
 {
-    ///- Init new SQL thread for the world database (one connection call enough)
-    WorldDatabase.ThreadStart();                            // let thread do safe mySQL requests
-
-    char commandbuf[256];
-
     ///- Display the list of available CLI functions then beep
     sLog.outString();
 
     if (sConfig.GetBoolDefault("BeepAtStart", true))
         printf("\a");                                       // \a = Alert
+    fflush(stdout);
+
+    // Master closes it. Otherwise (not a terminal, an old Windows), lines are read as they come, below
+    if (OpenConsole())
+        return;
+
+    ///- Init new SQL thread for the world database (one connection call enough)
+    WorldDatabase.ThreadStart();                            // let thread do safe mySQL requests
+
+    char commandbuf[256];
 
     // print this here the first time
     // later it will be printed after command queue updates

@@ -26,11 +26,22 @@
 #include "Common.h"
 #include "Multithreading/Threading.h"
 
+#include <string>
+#include <utility>
+#include <vector>
+
 /// Command Line Interface handling thread
 class CliRunnable : public MaNGOS::Runnable
 {
     public:
+        // The names of the commands, to complete what is typed
+        explicit CliRunnable(std::vector<std::string> commands) : m_commands(std::move(commands)) {}
         void run() override;
+
+    private:
+        bool OpenConsole();
+
+        std::vector<std::string> m_commands;
 };
 #endif
 /// @}

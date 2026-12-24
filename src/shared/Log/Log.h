@@ -23,8 +23,11 @@
 #include "Policies/Singleton.h"
 
 #include <atomic>
+#include <functional>
 #include <memory>
 #include <mutex>
+#include <string>
+#include <vector>
 
 class Config;
 class ByteBuffer;
@@ -188,6 +191,13 @@ class Log : public MaNGOS::Singleton<Log, MaNGOS::ClassLevelLockable<Log, std::m
         // Waits until what was logged is on the screen: before writing there directly (progress bar, console)
         void Flush();
 
+        // A line to type commands, always under the log. False when there is no terminal for it: nothing changes then
+        bool OpenConsole(std::function<void(std::string const&)> command, std::function<std::vector<std::string>(std::string const&)> complete);
+        // False: it was not open
+        bool CloseConsole();
+        // Only on the screen, as it is
+        void outConsole(std::string const& text);
+
     private:
         struct Outputs;                                     // the screen and the files, see Log.cpp
 
@@ -202,6 +212,7 @@ class Log : public MaNGOS::Singleton<Log, MaNGOS::ClassLevelLockable<Log, std::m
         std::atomic<LogLevel> m_logLevel;
         std::atomic<LogLevel> m_logFileLevel;
         bool m_hasLogFile;
+        bool m_hasConsole;
         bool m_includeTime;
         uint32 m_logFilter;
         uint32 m_filterFiles;                               // those that have a file of their own

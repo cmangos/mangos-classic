@@ -148,7 +148,7 @@ struct Log::Outputs
     va_end(ap)
 
 Log::Log() :
-    m_logLevel(LOG_LVL_MINIMAL), m_logFileLevel(LOG_LVL_MINIMAL), m_hasLogFile(false), m_includeTime(false), m_logFilter(0), m_filterFiles(0),
+    m_logLevel(LOG_LVL_MINIMAL), m_logFileLevel(LOG_LVL_MINIMAL), m_hasLogFile(false), m_hasConsole(false), m_includeTime(false), m_logFilter(0), m_filterFiles(0),
     m_charLog_Dump(false), m_gmlog_per_account(false)
 {
     Initialize();
@@ -161,7 +161,7 @@ void Log::SetLogLevel(char* level)
     m_logLevel = ToLogLevel(atoi(level));
     m_outputs->screen.set_level(ToLevel(m_logLevel));
 
-    printf("LogLevel is %u\n", uint32(m_logLevel.load()));
+    outString("LogLevel is %u", uint32(m_logLevel.load()));
 }
 
 void Log::Initialize()
@@ -369,6 +369,31 @@ void Log::openFilterFiles()
 void Log::Flush()
 {
     m_outputs->log.flush(std::chrono::seconds(1));
+}
+
+bool Log::OpenConsole(std::function<void(std::string const&)> command, std::function<std::vector<std::string>(std::string const&)> complete)
+{
+    cm::log::ConsoleOptions options;
+    options.prompt = "mangos>";
+    options.command = std::move(command);
+    options.complete = std::move(complete);
+    m_hasConsole = m_outputs->log.open_console(m_outputs->screen, std::move(options));
+    return m_hasConsole;
+}
+
+bool Log::CloseConsole()
+{
+    if (!m_hasConsole)
+        return false;
+
+    m_outputs->log.close_console();
+    m_hasConsole = false;
+    return true;
+}
+
+void Log::outConsole(std::string const& text)
+{
+    m_outputs->log.print(m_outputs->screen, text);
 }
 
 void Log::outString()

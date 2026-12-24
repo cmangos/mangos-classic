@@ -3495,6 +3495,26 @@ bool CliHandler::isAvailable(ChatCommand const& cmd) const
     return GetAccessLevel() >= (AccountTypes)cmd.SecurityLevel;
 }
 
+std::vector<std::string> CliHandler::GetCommandNames()
+{
+    std::vector<std::string> names;
+    std::function<void(ChatCommand const*, std::string const&)> const add = [&](ChatCommand const* table, std::string const& before)
+    {
+        for (; table->Name; ++table)
+        {
+            if (!*table->Name || !isAvailable(*table))
+                continue;
+
+            std::string const name = before + table->Name;
+            names.push_back(name);
+            if (table->ChildCommands)
+                add(table->ChildCommands, name + " ");
+        }
+    };
+    add(getCommandTable(), "");
+    return names;
+}
+
 void CliHandler::SendSysMessage(const char* str)
 {
     m_print(str);
