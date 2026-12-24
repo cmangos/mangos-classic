@@ -990,7 +990,7 @@ struct npc_theramore_spar_controller : public CombatAI
         for (uint32 member : theramore_blue_team)
         {
             Unit* combatant = GetClosestCreatureWithEntry(m_creature, member, 20.f);
-            if (combatant && combatant->GetEntry() != active[BLUE].GetEntry() && combatant->IsAlive())
+            if (combatant && combatant->GetEntry() != active[BLUE_TEAM].GetEntry() && combatant->IsAlive())
             {
                 combatant->HandleEmote(EMOTE_ONESHOT_CHEER);
             }
