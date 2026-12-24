@@ -37,6 +37,11 @@
 
 #include <memory>
 
+#ifndef _WIN32
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
+
 void utf8print(const char* str)
 {
 #if PLATFORM == PLATFORM_WINDOWS
@@ -141,6 +146,14 @@ void CliRunnable::run()
     // Master closes it. Otherwise (not a terminal, an old Windows), lines are read as they come, below
     if (OpenConsole())
         return;
+
+#ifndef _WIN32
+    // Nobody can type in /dev/null (a daemon, systemd, docker), nor in a closed input: their end is not that of the server,
+    // as it is for a pipe
+    struct stat input;
+    if (!isatty(STDIN_FILENO) && (fstat(STDIN_FILENO, &input) != 0 || S_ISCHR(input.st_mode)))
+        return;
+#endif
 
     ///- Init new SQL thread for the world database (one connection call enough)
     WorldDatabase.ThreadStart();                            // let thread do safe mySQL requests
