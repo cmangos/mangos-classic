@@ -59,6 +59,7 @@ void utf8print(const char* str)
 
 void commandFinished(bool /*sucess*/)
 {
+    sLog.Flush();                                           // what the command logged is above the prompt
     printf("mangos>");
     fflush(stdout);
 }

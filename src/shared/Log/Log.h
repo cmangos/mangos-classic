@@ -22,6 +22,8 @@
 #include "Common.h"
 #include "Policies/Singleton.h"
 
+#include <atomic>
+#include <memory>
 #include <mutex>
 
 class Config;
@@ -73,73 +75,14 @@ struct LogFilterData
 
 extern LogFilterData logFilterData[LOG_FILTER_COUNT];
 
-enum Color
-{
-    BLACK,
-    RED,
-    GREEN,
-    BROWN,
-    BLUE,
-    MAGENTA,
-    CYAN,
-    GREY,
-    YELLOW,
-    LRED,
-    LGREEN,
-    LBLUE,
-    LMAGENTA,
-    LCYAN,
-    WHITE
-};
-
-const int Color_count = int(WHITE) + 1;
-
 class Log : public MaNGOS::Singleton<Log, MaNGOS::ClassLevelLockable<Log, std::mutex> >
 {
         friend class MaNGOS::OperatorNew<Log>;
         Log();
 
-        ~Log()
-        {
-            if (logfile != nullptr)
-                fclose(logfile);
-            logfile = nullptr;
-
-            if (gmLogfile != nullptr)
-                fclose(gmLogfile);
-            gmLogfile = nullptr;
-
-            if (charLogfile != nullptr)
-                fclose(charLogfile);
-            charLogfile = nullptr;
-
-            if (dberLogfile != nullptr)
-                fclose(dberLogfile);
-            dberLogfile = nullptr;
-
-            if (eventAiErLogfile != nullptr)
-                fclose(eventAiErLogfile);
-            eventAiErLogfile = nullptr;
-
-            if (scriptErrLogFile != nullptr)
-                fclose(scriptErrLogFile);
-            scriptErrLogFile = nullptr;
-
-            if (raLogfile != nullptr)
-                fclose(raLogfile);
-            raLogfile = nullptr;
-
-            if (worldLogfile != nullptr)
-                fclose(worldLogfile);
-            worldLogfile = nullptr;
-
-            if (customLogFile != nullptr)
-                fclose(customLogFile);
-            customLogFile = nullptr;
-        }
+        ~Log();
     public:
         void Initialize();
-        void InitColors(const std::string& str);
 
         void outCommand(uint32 account, const char* str, ...) ATTR_PRINTF(3, 4);
         void outString();                                   // any log level
@@ -175,15 +118,10 @@ class Log : public MaNGOS::Singleton<Log, MaNGOS::ClassLevelLockable<Log, std::m
         void outCustomLog(const char* str, ...)       ATTR_PRINTF(2, 3);
         uint32 GetLogLevel() const { return m_logLevel; }
         void SetLogLevel(char* level);
-        void SetLogFileLevel(char* level);
-        void SetColor(bool stdout_stream, Color color);
-        void ResetColor(bool stdout_stream);
-        void outTime() const;
-        static void outTimestamp(FILE* file);
         static std::string GetTimestampStr();
         bool HasLogFilter(uint32 filter) const { return (m_logFilter & filter) != 0; }
         void SetLogFilter(LogFilters filter, bool on) { if (on) m_logFilter |= filter; else m_logFilter &= ~filter; }
-        bool HasLogLevelOrHigher(LogLevel loglvl) const { return m_logLevel >= loglvl || (m_logFileLevel >= loglvl && logfile); }
+        bool HasLogLevelOrHigher(LogLevel loglvl) const { return m_logLevel >= loglvl || (m_logFileLevel >= loglvl && m_hasLogFile); }
         bool IsOutCharDump() const { return m_charLog_Dump; }
         bool IsIncludeTime() const { return m_includeTime; }
         std::string GetTraceLog();
@@ -195,29 +133,23 @@ class Log : public MaNGOS::Singleton<Log, MaNGOS::ClassLevelLockable<Log, std::m
 
         void traceLog();
 
+        // Waits until what was logged is on the screen: before writing there directly (progress bar, console)
+        void Flush();
+
     private:
-        FILE* openLogFile(char const* configFileName, char const* configTimeStampFlag, char const* mode);
+        struct Outputs;                                     // the screen and the files, see Log.cpp
+
+        void openLogFile(char const* configFileName, char const* configTimeStampFlag, char const* channel);
         FILE* openGmlogPerAccount(uint32 account);
 
-        FILE* raLogfile;
-        FILE* logfile;
-        FILE* gmLogfile;
-        FILE* charLogfile;
-        FILE* dberLogfile;
-        FILE* eventAiErLogfile;
-        FILE* scriptErrLogFile;
-        FILE* worldLogfile;
-        FILE* customLogFile;
-
-        std::mutex m_worldLogMtx;
+        std::unique_ptr<Outputs> m_outputs;
         std::mutex m_traceLogMtx;
 
         // log/console control
-        LogLevel m_logLevel;
-        LogLevel m_logFileLevel;
-        bool m_colored;
+        std::atomic<LogLevel> m_logLevel;
+        std::atomic<LogLevel> m_logFileLevel;
+        bool m_hasLogFile;
         bool m_includeTime;
-        Color m_colors[4];
         uint32 m_logFilter;
 
         // cache values for after initilization use (like gm log per account case)
@@ -230,8 +162,6 @@ class Log : public MaNGOS::Singleton<Log, MaNGOS::ClassLevelLockable<Log, std::m
         // gm log control
         bool m_gmlog_per_account;
         std::string m_gmlog_filename_format;
-
-        char const* m_scriptLibName;
 };
 
 #define sLog MaNGOS::Singleton<Log>::Instance()

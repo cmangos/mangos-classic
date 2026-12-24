@@ -27,9 +27,15 @@
 #include <fstream>
 #include <iostream>
 #include <thread>
+#include <algorithm>
 #include <cstdarg>
+#include <cstring>
+#include <ctime>
+#include <sstream>
 
 #include <boost/stacktrace.hpp>
+
+#include <cm/log/Log.h>
 
 INSTANTIATE_SINGLETON_1(Log);
 
@@ -59,168 +65,121 @@ LogFilterData logFilterData[LOG_FILTER_COUNT] =
     { "conditions",          "LogFilter_Conditions",         true  },
 };
 
-enum LogType
+using cm::log::Channel;
+using cm::log::Color;
+using cm::log::Level;
+
+namespace
 {
-    LogNormal = 0,
-    LogDetails,
-    LogDebug,
-    LogError
+    char const* const FILE_PATTERN = "%Y-%m-%d %H:%M:%S %K%v";
+
+    // LogLevel, as cm::log has it: what is logged at any level is Level::info
+    Level ToLevel(LogLevel level)
+    {
+        return Level(uint8(Level::info) + level);
+    }
+
+    LogLevel ToLogLevel(int32 level)
+    {
+        return LogLevel(std::clamp<int32>(level, LOG_LVL_MINIMAL, LOG_LVL_DEBUG));
+    }
+
+    // LogColors: "normal details debug error", numbers from 0 to 14
+    bool ReadColors(std::string const& str, cm::log::Colors& colors)
+    {
+        static Color const numbers[] =
+        {
+            Color::black, Color::red, Color::green, Color::yellow, Color::blue, Color::magenta, Color::cyan, Color::white,
+            Color::bright_yellow, Color::bright_red, Color::bright_green, Color::bright_blue, Color::bright_magenta,
+            Color::bright_cyan, Color::bright_white
+        };
+
+        Color read[4];
+        std::istringstream ss(str);
+        for (Color& color : read)
+        {
+            size_t number;
+            if (!(ss >> number) || number >= std::size(numbers))
+                return false;
+            color = numbers[number];
+        }
+
+        colors.info = read[0];
+        colors.basic = colors.detail = read[1];
+        colors.debug = read[2];
+        colors.error = read[3];
+        return true;
+    }
+
+    std::string Format(char const* str, va_list ap)
+    {
+        char buf[1024];
+        va_list again;
+        va_copy(again, ap);
+        int const length = vsnprintf(buf, sizeof(buf), str, ap);
+        std::string out;
+        if (length > 0 && size_t(length) < sizeof(buf))
+            out.assign(buf, length);
+        else if (length > 0)
+        {
+            out.resize(length);
+            vsnprintf(&out[0], out.size() + 1, str, again);
+        }
+        va_end(again);
+        return out;
+    }
+}
+
+// Each output (the screen, each file) is written by a thread of its own: who logs never waits for a terminal or a disk
+struct Log::Outputs
+{
+    cm::log::Log log;
+    cm::log::Output screen;
+    cm::log::Output scriptFile;
+
+    // on the screen, in LogFile, and in a file of their own
+    Channel error     = log.channel("error", "ERROR:");
+    Channel db        = log.channel("db", "ERROR:");
+    Channel eventAI   = log.channel("eventai", "ERROR CreatureEventAI: ");
+    Channel script    = log.channel("script", "<Scripting Library ERROR>: ");
+    // in a file of their own only
+    Channel gm        = log.channel("gm", "", true);
+    Channel character = log.channel("char", "", true);
+    Channel ra        = log.channel("ra", "", true);
+    Channel packets   = log.channel("packets", "", true);
+    Channel custom    = log.channel("custom", "", true);
 };
 
-const int LogType_count = int(LogError) + 1;
+// The text of a function that takes a format and its arguments
+#define LOG_TEXT(NAME, STR)       \
+    va_list ap;                   \
+    va_start(ap, STR);            \
+    std::string const NAME = Format(STR, ap); \
+    va_end(ap)
 
 Log::Log() :
-    raLogfile(nullptr), logfile(nullptr), gmLogfile(nullptr), charLogfile(nullptr), dberLogfile(nullptr),
-    eventAiErLogfile(nullptr), scriptErrLogFile(nullptr), worldLogfile(nullptr), customLogFile(nullptr), m_colored(false), m_includeTime(false), m_gmlog_per_account(false), m_scriptLibName(nullptr)
+    m_logLevel(LOG_LVL_MINIMAL), m_logFileLevel(LOG_LVL_MINIMAL), m_hasLogFile(false), m_includeTime(false), m_logFilter(0),
+    m_charLog_Dump(false), m_gmlog_per_account(false)
 {
     Initialize();
 }
 
-void Log::InitColors(const std::string& str)
-{
-    if (str.empty())
-    {
-        m_colored = false;
-        return;
-    }
-
-    int color[4];
-
-    std::istringstream ss(str);
-
-    for (int& i : color)
-    {
-        ss >> i;
-
-        if (!ss)
-            return;
-
-        if (i < 0 || i >= Color_count)
-            return;
-    }
-
-    for (int i = 0; i < LogType_count; ++i)
-        m_colors[i] = Color(color[i]);
-
-    m_colored = true;
-}
-
-void Log::SetColor(bool stdout_stream, Color color)
-{
-#if PLATFORM == PLATFORM_WINDOWS
-
-    static WORD WinColorFG[Color_count] =
-    {
-        0,                                                  // BLACK
-        FOREGROUND_RED,                                     // RED
-        FOREGROUND_GREEN,                                   // GREEN
-        FOREGROUND_RED | FOREGROUND_GREEN,                  // BROWN
-        FOREGROUND_BLUE,                                    // BLUE
-        FOREGROUND_RED |                    FOREGROUND_BLUE,// MAGENTA
-        FOREGROUND_GREEN | FOREGROUND_BLUE,                 // CYAN
-        FOREGROUND_RED | FOREGROUND_GREEN | FOREGROUND_BLUE,// WHITE
-        // YELLOW
-        FOREGROUND_RED | FOREGROUND_GREEN |                   FOREGROUND_INTENSITY,
-        // RED_BOLD
-        FOREGROUND_RED |                                      FOREGROUND_INTENSITY,
-        // GREEN_BOLD
-        FOREGROUND_GREEN |                   FOREGROUND_INTENSITY,
-        FOREGROUND_BLUE | FOREGROUND_INTENSITY,             // BLUE_BOLD
-        // MAGENTA_BOLD
-        FOREGROUND_RED |                    FOREGROUND_BLUE | FOREGROUND_INTENSITY,
-        // CYAN_BOLD
-        FOREGROUND_GREEN | FOREGROUND_BLUE | FOREGROUND_INTENSITY,
-        // WHITE_BOLD
-        FOREGROUND_RED | FOREGROUND_GREEN | FOREGROUND_BLUE | FOREGROUND_INTENSITY
-    };
-
-    HANDLE hConsole = GetStdHandle(stdout_stream ? STD_OUTPUT_HANDLE : STD_ERROR_HANDLE);
-    SetConsoleTextAttribute(hConsole, WinColorFG[color]);
-#else
-
-    enum ANSITextAttr
-    {
-        TA_NORMAL = 0,
-        TA_BOLD = 1,
-        TA_BLINK = 5,
-        TA_REVERSE = 7
-    };
-
-    enum ANSIFgTextAttr
-    {
-        FG_BLACK = 30, FG_RED,  FG_GREEN, FG_BROWN, FG_BLUE,
-        FG_MAGENTA,  FG_CYAN, FG_WHITE, FG_YELLOW
-    };
-
-    enum ANSIBgTextAttr
-    {
-        BG_BLACK = 40, BG_RED,  BG_GREEN, BG_BROWN, BG_BLUE,
-        BG_MAGENTA,  BG_CYAN, BG_WHITE
-    };
-
-    static uint8 UnixColorFG[Color_count] =
-    {
-        FG_BLACK,                                           // BLACK
-        FG_RED,                                             // RED
-        FG_GREEN,                                           // GREEN
-        FG_BROWN,                                           // BROWN
-        FG_BLUE,                                            // BLUE
-        FG_MAGENTA,                                         // MAGENTA
-        FG_CYAN,                                            // CYAN
-        FG_WHITE,                                           // WHITE
-        FG_YELLOW,                                          // YELLOW
-        FG_RED,                                             // LRED
-        FG_GREEN,                                           // LGREEN
-        FG_BLUE,                                            // LBLUE
-        FG_MAGENTA,                                         // LMAGENTA
-        FG_CYAN,                                            // LCYAN
-        FG_WHITE                                            // LWHITE
-    };
-
-    fprintf((stdout_stream ? stdout : stderr), "\x1b[%d%sm", UnixColorFG[color], (color >= YELLOW && color < Color_count ? ";1" : ""));
-#endif
-}
-
-void Log::ResetColor(bool stdout_stream)
-{
-#if PLATFORM == PLATFORM_WINDOWS
-    HANDLE hConsole = GetStdHandle(stdout_stream ? STD_OUTPUT_HANDLE : STD_ERROR_HANDLE);
-    SetConsoleTextAttribute(hConsole, FOREGROUND_BLUE | FOREGROUND_GREEN | FOREGROUND_RED);
-#else
-    fprintf((stdout_stream ? stdout : stderr), "\x1b[0m");
-#endif
-}
+Log::~Log() = default;
 
 void Log::SetLogLevel(char* level)
 {
-    int32 newLevel = atoi((char*)level);
+    m_logLevel = ToLogLevel(atoi(level));
+    m_outputs->screen.set_level(ToLevel(m_logLevel));
 
-    if (newLevel < LOG_LVL_MINIMAL)
-        newLevel = LOG_LVL_MINIMAL;
-    else if (newLevel > LOG_LVL_DEBUG)
-        newLevel = LOG_LVL_DEBUG;
-
-    m_logLevel = LogLevel(newLevel);
-
-    printf("LogLevel is %u\n", static_cast<uint8>(m_logLevel));
-}
-
-void Log::SetLogFileLevel(char* level)
-{
-    int32 newLevel = atoi((char*)level);
-
-    if (newLevel < LOG_LVL_MINIMAL)
-        newLevel = LOG_LVL_MINIMAL;
-    else if (newLevel > LOG_LVL_DEBUG)
-        newLevel = LOG_LVL_DEBUG;
-
-    m_logFileLevel = LogLevel(newLevel);
-
-    printf("LogFileLevel is %u\n", static_cast<uint8>(m_logFileLevel));
+    printf("LogLevel is %u\n", uint32(m_logLevel.load()));
 }
 
 void Log::Initialize()
 {
+    m_outputs.reset();                                      // the files are closed before they are opened again
+    m_outputs = std::make_unique<Outputs>();
+    m_hasLogFile = false;
+
     /// Common log files data
     m_logsDir = sConfig.GetStringDefault("LogsDir");
     if (!m_logsDir.empty())
@@ -231,13 +190,25 @@ void Log::Initialize()
 
     m_logsTimestamp = "_" + GetTimestampStr();
 
+    // The screen
+    m_includeTime  = sConfig.GetBoolDefault("LogTime", false);
+    m_logLevel     = ToLogLevel(sConfig.GetIntDefault("LogLevel", 0));
+    m_logFileLevel = ToLogLevel(sConfig.GetIntDefault("LogFileLevel", 0));
+
+    cm::log::ScreenOptions screen;
+    screen.level = ToLevel(m_logLevel);
+    screen.pattern = m_includeTime ? "%^%H:%M:%S %v%$" : "%^%v%$";
+    screen.errors_to_stderr = true;
+    if (!ReadColors(sConfig.GetStringDefault("LogColors"), screen.colors))
+        screen.use_color = cm::log::UseColor::never;
+    m_outputs->screen = m_outputs->log.add_screen(screen);
+
     /// Open specific log files
-    char const* logFileMode = sConfig.GetBoolDefault("LogAppend", false) ? "a" : "w";
-    logfile = openLogFile("LogFile", "LogTimestamp", logFileMode);
+    openLogFile("LogFile", "LogTimestamp", nullptr);
 
     m_gmlog_per_account = sConfig.GetBoolDefault("GmLogPerAccount", false);
     if (!m_gmlog_per_account)
-        gmLogfile = openLogFile("GMLogFile", "GmLogTimestamp", "a");
+        openLogFile("GMLogFile", "GmLogTimestamp", "gm");
     else
     {
         // GM log settings for per account case
@@ -266,20 +237,16 @@ void Log::Initialize()
         }
     }
 
-    charLogfile = openLogFile("CharLogFile", "CharLogTimestamp", "a");
-    dberLogfile = openLogFile("DBErrorLogFile", nullptr, "a");
-    eventAiErLogfile = openLogFile("EventAIErrorLogFile", nullptr, "a");
-    scriptErrLogFile = openLogFile("SD2ErrorLogFile", nullptr, "a");
-    raLogfile = openLogFile("RaLogFile", nullptr, "a");
-    worldLogfile = openLogFile("WorldLogFile", "WorldLogTimestamp", "a");
-    scriptErrLogFile = openLogFile("SD2ErrorLogFile", nullptr, "a");
-    customLogFile = openLogFile("CustomLogFile", nullptr, "a");
+    openLogFile("CharLogFile", "CharLogTimestamp", "char");
+    openLogFile("DBErrorLogFile", nullptr, "db");
+    openLogFile("EventAIErrorLogFile", nullptr, "eventai");
+    openLogFile("SD2ErrorLogFile", nullptr, "script");
+    openLogFile("RaLogFile", nullptr, "ra");
+    openLogFile("WorldLogFile", "WorldLogTimestamp", "packets");
+    openLogFile("CustomLogFile", nullptr, "custom");
 
-    // Main log file settings
-    m_includeTime  = sConfig.GetBoolDefault("LogTime", false);
-    m_logLevel     = LogLevel(sConfig.GetIntDefault("LogLevel", 0));
-    m_logFileLevel = LogLevel(sConfig.GetIntDefault("LogFileLevel", 0));
-    InitColors(sConfig.GetStringDefault("LogColors"));
+    // The lines before a crash are the ones that matter
+    m_outputs->log.save_on_crash();
 
     m_logFilter = 0;
     for (int i = 0; i < LOG_FILTER_COUNT; ++i)
@@ -291,11 +258,12 @@ void Log::Initialize()
     m_charLog_Dump = sConfig.GetBoolDefault("CharLogDump", false);
 }
 
-FILE* Log::openLogFile(char const* configFileName, char const* configTimeStampFlag, char const* mode)
+// Opens the file of a channel, or the main one (LogFile) without a channel
+void Log::openLogFile(char const* configFileName, char const* configTimeStampFlag, char const* channel)
 {
     std::string logfn = sConfig.GetStringDefault(configFileName);
     if (logfn.empty())
-        return nullptr;
+        return;
 
     if (configTimeStampFlag && sConfig.GetBoolDefault(configTimeStampFlag, false))
     {
@@ -306,7 +274,31 @@ FILE* Log::openLogFile(char const* configFileName, char const* configTimeStampFl
             logfn += m_logsTimestamp;
     }
 
-    return fopen((m_logsDir + logfn).c_str(), mode);
+    cm::log::FileOptions file;
+    file.path = m_logsDir + logfn;
+    if (channel)
+    {
+        file.pattern = "%Y-%m-%d %H:%M:%S %v";
+        file.channels = { channel };
+    }
+    else
+    {
+        file.pattern = FILE_PATTERN;
+        file.level = ToLevel(m_logFileLevel);
+        file.append = sConfig.GetBoolDefault("LogAppend", false);
+    }
+
+    std::string why;
+    auto const output = m_outputs->log.add_file(file, &why);
+    if (!output)
+    {
+        outError("%s: cannot open the log file: %s", configFileName, why.c_str());
+        return;
+    }
+    if (!channel)
+        m_hasLogFile = true;
+    else if (strcmp(channel, "script") == 0)
+        m_outputs->scriptFile = *output;
 }
 
 FILE* Log::openGmlogPerAccount(uint32 account)
@@ -317,32 +309,6 @@ FILE* Log::openGmlogPerAccount(uint32 account)
     char namebuf[MANGOS_PATH_MAX];
     snprintf(namebuf, MANGOS_PATH_MAX, m_gmlog_filename_format.c_str(), account);
     return fopen(namebuf, "a");
-}
-
-void Log::outTimestamp(FILE* file)
-{
-    time_t t = time(nullptr);
-    tm* aTm = localtime(&t);
-    //       YYYY   year
-    //       MM     month (2 digits 01-12)
-    //       DD     day (2 digits 01-31)
-    //       HH     hour (2 digits 00-23)
-    //       MM     minutes (2 digits 00-59)
-    //       SS     seconds (2 digits 00-59)
-    fprintf(file, "%-4d-%02d-%02d %02d:%02d:%02d ", aTm->tm_year + 1900, aTm->tm_mon + 1, aTm->tm_mday, aTm->tm_hour, aTm->tm_min, aTm->tm_sec);
-}
-
-void Log::outTime() const
-{
-    time_t t = time(nullptr);
-    tm* aTm = localtime(&t);
-    //       YYYY   year
-    //       MM     month (2 digits 01-12)
-    //       DD     day (2 digits 01-31)
-    //       HH     hour (2 digits 00-23)
-    //       MM     minutes (2 digits 00-59)
-    //       SS     seconds (2 digits 00-59)
-    printf("%02d:%02d:%02d ", aTm->tm_hour, aTm->tm_min, aTm->tm_sec);
 }
 
 std::string Log::GetTimestampStr()
@@ -362,20 +328,14 @@ std::string Log::GetTimestampStr()
     return std::string(buf);
 }
 
+void Log::Flush()
+{
+    m_outputs->log.flush(std::chrono::seconds(1));
+}
+
 void Log::outString()
 {
-    std::lock_guard<std::mutex> guard(m_worldLogMtx);
-    if (m_includeTime)
-        outTime();
-    printf("\n");
-    if (logfile)
-    {
-        outTimestamp(logfile);
-        fprintf(logfile, "\n");
-        fflush(logfile);
-    }
-
-    fflush(stdout);
+    m_outputs->log.write(Level::info, "");
 }
 
 void Log::outString(const char* str, ...)
@@ -383,38 +343,8 @@ void Log::outString(const char* str, ...)
     if (!str)
         return;
 
-    std::lock_guard<std::mutex> guard(m_worldLogMtx);
-
-    if (m_colored)
-        SetColor(true, m_colors[LogNormal]);
-
-    if (m_includeTime)
-        outTime();
-
-    va_list ap;
-
-    va_start(ap, str);
-    vutf8printf(stdout, str, &ap);
-    va_end(ap);
-
-    if (m_colored)
-        ResetColor(true);
-
-    printf("\n");
-
-    if (logfile)
-    {
-        outTimestamp(logfile);
-
-        va_start(ap, str);
-        vfprintf(logfile, str, ap);
-        fprintf(logfile, "\n");
-        va_end(ap);
-
-        fflush(logfile);
-    }
-
-    fflush(stdout);
+    LOG_TEXT(text, str);
+    m_outputs->log.write(Level::info, text);
 }
 
 void Log::outError(const char* err, ...)
@@ -422,64 +352,13 @@ void Log::outError(const char* err, ...)
     if (!err)
         return;
 
-    std::lock_guard<std::mutex> guard(m_worldLogMtx);
-
-    if (m_colored)
-        SetColor(false, m_colors[LogError]);
-
-    if (m_includeTime)
-        outTime();
-
-    va_list ap;
-
-    va_start(ap, err);
-    vutf8printf(stderr, err, &ap);
-    va_end(ap);
-
-    if (m_colored)
-        ResetColor(false);
-
-    fprintf(stderr, "\n");
-    if (logfile)
-    {
-        outTimestamp(logfile);
-        fprintf(logfile, "ERROR:");
-
-        va_start(ap, err);
-        vfprintf(logfile, err, ap);
-        va_end(ap);
-
-        fprintf(logfile, "\n");
-        fflush(logfile);
-    }
-
-    fflush(stderr);
+    LOG_TEXT(text, err);
+    m_outputs->log.write(m_outputs->error, Level::error, text);
 }
 
 void Log::outErrorDb()
 {
-    std::lock_guard<std::mutex> guard(m_worldLogMtx);
-
-    if (m_includeTime)
-        outTime();
-
-    fprintf(stderr, "\n");
-
-    if (logfile)
-    {
-        outTimestamp(logfile);
-        fprintf(logfile, "ERROR:\n");
-        fflush(logfile);
-    }
-
-    if (dberLogfile)
-    {
-        outTimestamp(dberLogfile);
-        fprintf(dberLogfile, "\n");
-        fflush(dberLogfile);
-    }
-
-    fflush(stderr);
+    m_outputs->log.write(m_outputs->db, Level::error, "");
 }
 
 void Log::outErrorDb(const char* err, ...)
@@ -487,78 +366,13 @@ void Log::outErrorDb(const char* err, ...)
     if (!err)
         return;
 
-    std::lock_guard<std::mutex> guard(m_worldLogMtx);
-
-    if (m_colored)
-        SetColor(false, m_colors[LogError]);
-
-    if (m_includeTime)
-        outTime();
-
-    va_list ap;
-
-    va_start(ap, err);
-    vutf8printf(stderr, err, &ap);
-    va_end(ap);
-
-    if (m_colored)
-        ResetColor(false);
-
-    fprintf(stderr, "\n");
-
-    if (logfile)
-    {
-        outTimestamp(logfile);
-        fprintf(logfile, "ERROR:");
-
-        va_start(ap, err);
-        vfprintf(logfile, err, ap);
-        va_end(ap);
-
-        fprintf(logfile, "\n");
-        fflush(logfile);
-    }
-
-    if (dberLogfile)
-    {
-        outTimestamp(dberLogfile);
-
-        va_list ap;
-        va_start(ap, err);
-        vfprintf(dberLogfile, err, ap);
-        va_end(ap);
-
-        fprintf(dberLogfile, "\n");
-        fflush(dberLogfile);
-    }
-
-    fflush(stderr);
+    LOG_TEXT(text, err);
+    m_outputs->log.write(m_outputs->db, Level::error, text);
 }
 
 void Log::outErrorEventAI()
 {
-    std::lock_guard<std::mutex> guard(m_worldLogMtx);
-
-    if (m_includeTime)
-        outTime();
-
-    fprintf(stderr, "\n");
-
-    if (logfile)
-    {
-        outTimestamp(logfile);
-        fprintf(logfile, "ERROR CreatureEventAI\n");
-        fflush(logfile);
-    }
-
-    if (eventAiErLogfile)
-    {
-        outTimestamp(eventAiErLogfile);
-        fprintf(eventAiErLogfile, "\n");
-        fflush(eventAiErLogfile);
-    }
-
-    fflush(stderr);
+    m_outputs->log.write(m_outputs->eventAI, Level::error, "");
 }
 
 void Log::outErrorEventAI(const char* err, ...)
@@ -566,281 +380,13 @@ void Log::outErrorEventAI(const char* err, ...)
     if (!err)
         return;
 
-    std::lock_guard<std::mutex> guard(m_worldLogMtx);
-    if (m_colored)
-        SetColor(false, m_colors[LogError]);
-
-    if (m_includeTime)
-        outTime();
-
-    va_list ap;
-
-    va_start(ap, err);
-    vutf8printf(stderr, err, &ap);
-    va_end(ap);
-
-    if (m_colored)
-        ResetColor(false);
-
-    fprintf(stderr, "\n");
-
-    if (logfile)
-    {
-        outTimestamp(logfile);
-        fprintf(logfile, "ERROR CreatureEventAI: ");
-
-        va_start(ap, err);
-        vfprintf(logfile, err, ap);
-        va_end(ap);
-
-        fprintf(logfile, "\n");
-        fflush(logfile);
-    }
-
-    if (eventAiErLogfile)
-    {
-        outTimestamp(eventAiErLogfile);
-
-        va_list ap;
-        va_start(ap, err);
-        vfprintf(eventAiErLogfile, err, ap);
-        va_end(ap);
-
-        fprintf(eventAiErLogfile, "\n");
-        fflush(eventAiErLogfile);
-    }
-
-    fflush(stderr);
-}
-
-void Log::outBasic(const char* str, ...)
-{
-    if (!str)
-        return;
-
-    std::lock_guard<std::mutex> guard(m_worldLogMtx);
-    if (m_logLevel >= LOG_LVL_BASIC)
-    {
-        if (m_colored)
-            SetColor(true, m_colors[LogDetails]);
-
-        if (m_includeTime)
-            outTime();
-
-        va_list ap;
-        va_start(ap, str);
-        vutf8printf(stdout, str, &ap);
-        va_end(ap);
-
-        if (m_colored)
-            ResetColor(true);
-
-        printf("\n");
-    }
-
-    if (logfile && m_logFileLevel >= LOG_LVL_BASIC)
-    {
-        va_list ap;
-        outTimestamp(logfile);
-        va_start(ap, str);
-        vfprintf(logfile, str, ap);
-        fprintf(logfile, "\n");
-        va_end(ap);
-        fflush(logfile);
-    }
-
-    fflush(stdout);
-}
-
-void Log::outDetail(const char* str, ...)
-{
-    if (!str)
-        return;
-
-    std::lock_guard<std::mutex> guard(m_worldLogMtx);
-    if (m_logLevel >= LOG_LVL_DETAIL)
-    {
-        if (m_colored)
-            SetColor(true, m_colors[LogDetails]);
-
-        if (m_includeTime)
-            outTime();
-
-        va_list ap;
-        va_start(ap, str);
-        vutf8printf(stdout, str, &ap);
-        va_end(ap);
-
-        if (m_colored)
-            ResetColor(true);
-
-        printf("\n");
-    }
-
-    if (logfile && m_logFileLevel >= LOG_LVL_DETAIL)
-    {
-        outTimestamp(logfile);
-
-        va_list ap;
-        va_start(ap, str);
-        vfprintf(logfile, str, ap);
-        va_end(ap);
-
-        fprintf(logfile, "\n");
-        fflush(logfile);
-    }
-
-    fflush(stdout);
-}
-
-void Log::outDebug(const char* str, ...)
-{
-    if (!str)
-        return;
-
-    std::lock_guard<std::mutex> guard(m_worldLogMtx);
-    if (m_logLevel >= LOG_LVL_DEBUG)
-    {
-        if (m_colored)
-            SetColor(true, m_colors[LogDebug]);
-
-        if (m_includeTime)
-            outTime();
-
-        va_list ap;
-        va_start(ap, str);
-        vutf8printf(stdout, str, &ap);
-        va_end(ap);
-
-        if (m_colored)
-            ResetColor(true);
-
-        printf("\n");
-    }
-
-    if (logfile && m_logFileLevel >= LOG_LVL_DEBUG)
-    {
-        outTimestamp(logfile);
-
-        va_list ap;
-        va_start(ap, str);
-        vfprintf(logfile, str, ap);
-        va_end(ap);
-
-        fprintf(logfile, "\n");
-        fflush(logfile);
-    }
-
-    fflush(stdout);
-}
-
-void Log::outCommand(uint32 account, const char* str, ...)
-{
-    if (!str)
-        return;
-
-    std::lock_guard<std::mutex> guard(m_worldLogMtx);
-    if (m_logLevel >= LOG_LVL_DETAIL)
-    {
-        if (m_colored)
-            SetColor(true, m_colors[LogDetails]);
-
-        if (m_includeTime)
-            outTime();
-
-        va_list ap;
-        va_start(ap, str);
-        vutf8printf(stdout, str, &ap);
-        va_end(ap);
-
-        if (m_colored)
-            ResetColor(true);
-
-        printf("\n");
-    }
-
-    if (logfile && m_logFileLevel >= LOG_LVL_DETAIL)
-    {
-        va_list ap;
-        outTimestamp(logfile);
-        va_start(ap, str);
-        vfprintf(logfile, str, ap);
-        fprintf(logfile, "\n");
-        va_end(ap);
-        fflush(logfile);
-    }
-
-    if (m_gmlog_per_account)
-    {
-        if (FILE* per_file = openGmlogPerAccount(account))
-        {
-            va_list ap;
-            outTimestamp(per_file);
-            va_start(ap, str);
-            vfprintf(per_file, str, ap);
-            fprintf(per_file, "\n");
-            va_end(ap);
-            fclose(per_file);
-        }
-    }
-    else if (gmLogfile)
-    {
-        va_list ap;
-        outTimestamp(gmLogfile);
-        va_start(ap, str);
-        vfprintf(gmLogfile, str, ap);
-        fprintf(gmLogfile, "\n");
-        va_end(ap);
-        fflush(gmLogfile);
-    }
-
-    fflush(stdout);
-}
-
-void Log::outChar(const char* str, ...)
-{
-    if (!str)
-        return;
-
-    std::lock_guard<std::mutex> guard(m_worldLogMtx);
-    if (charLogfile)
-    {
-        va_list ap;
-        outTimestamp(charLogfile);
-        va_start(ap, str);
-        vfprintf(charLogfile, str, ap);
-        fprintf(charLogfile, "\n");
-        va_end(ap);
-        fflush(charLogfile);
-    }
+    LOG_TEXT(text, err);
+    m_outputs->log.write(m_outputs->eventAI, Level::error, text);
 }
 
 void Log::outErrorScriptLib()
 {
-    std::lock_guard<std::mutex> guard(m_worldLogMtx);
-    if (m_includeTime)
-        outTime();
-
-    fprintf(stderr, "\n");
-
-    if (logfile)
-    {
-        outTimestamp(logfile);
-        if (m_scriptLibName)
-            fprintf(logfile, "<%s ERROR:> ", m_scriptLibName);
-        else
-            fprintf(logfile, "<Scripting Library ERROR>: ");
-        fflush(logfile);
-    }
-
-    if (scriptErrLogFile)
-    {
-        outTimestamp(scriptErrLogFile);
-        fprintf(scriptErrLogFile, "\n");
-        fflush(scriptErrLogFile);
-    }
-
-    fflush(stderr);
+    m_outputs->log.write(m_outputs->script, Level::error, "");
 }
 
 void Log::outErrorScriptLib(const char* err, ...)
@@ -848,91 +394,99 @@ void Log::outErrorScriptLib(const char* err, ...)
     if (!err)
         return;
 
-    std::lock_guard<std::mutex> guard(m_worldLogMtx);
-    if (m_colored)
-        SetColor(false, m_colors[LogError]);
+    LOG_TEXT(text, err);
+    m_outputs->log.write(m_outputs->script, Level::error, text);
+}
 
-    if (m_includeTime)
-        outTime();
+void Log::outBasic(const char* str, ...)
+{
+    if (!str || !HasLogLevelOrHigher(LOG_LVL_BASIC))
+        return;
 
-    va_list ap;
+    LOG_TEXT(text, str);
+    m_outputs->log.write(Level::basic, text);
+}
 
-    va_start(ap, err);
-    vutf8printf(stderr, err, &ap);
-    va_end(ap);
+void Log::outDetail(const char* str, ...)
+{
+    if (!str || !HasLogLevelOrHigher(LOG_LVL_DETAIL))
+        return;
 
-    if (m_colored)
-        ResetColor(false);
+    LOG_TEXT(text, str);
+    m_outputs->log.write(Level::detail, text);
+}
 
-    fprintf(stderr, "\n");
+void Log::outDebug(const char* str, ...)
+{
+    if (!str || !HasLogLevelOrHigher(LOG_LVL_DEBUG))
+        return;
 
-    if (logfile)
+    LOG_TEXT(text, str);
+    m_outputs->log.write(Level::debug, text);
+}
+
+void Log::outCommand(uint32 account, const char* str, ...)
+{
+    if (!str)
+        return;
+
+    LOG_TEXT(text, str);
+    m_outputs->log.write(Level::detail, text);
+
+    if (!m_gmlog_per_account)
+        m_outputs->log.write(m_outputs->gm, Level::info, text);
+    else if (FILE* per_file = openGmlogPerAccount(account))
     {
-        outTimestamp(logfile);
-        if (m_scriptLibName)
-            fprintf(logfile, "<%s ERROR>: ", m_scriptLibName);
-        else
-            fprintf(logfile, "<Scripting Library ERROR>: ");
-
-        va_start(ap, err);
-        vfprintf(logfile, err, ap);
-        va_end(ap);
-
-        fprintf(logfile, "\n");
-        fflush(logfile);
+        time_t const now = time(nullptr);
+        char timestamp[32];
+        strftime(timestamp, sizeof(timestamp), "%Y-%m-%d %H:%M:%S", localtime(&now));
+        fprintf(per_file, "%s %s\n", timestamp, text.c_str());
+        fclose(per_file);
     }
+}
 
-    if (scriptErrLogFile)
-    {
-        outTimestamp(scriptErrLogFile);
+void Log::outChar(const char* str, ...)
+{
+    if (!str)
+        return;
 
-        va_list ap;
-        va_start(ap, err);
-        vfprintf(scriptErrLogFile, err, ap);
-        va_end(ap);
-
-        fprintf(scriptErrLogFile, "\n");
-        fflush(scriptErrLogFile);
-    }
-
-    fflush(stderr);
+    LOG_TEXT(text, str);
+    m_outputs->log.write(m_outputs->character, Level::info, text);
 }
 
 void Log::outWorldPacketDump(const char* socket, uint32 opcode, char const* opcodeName, ByteBuffer const& packet, bool incoming)
 {
-    if (!worldLogfile)
+    if (!m_outputs->log.enabled(m_outputs->packets, Level::info))
         return;
 
-    std::lock_guard<std::mutex> guard(m_worldLogMtx);
+    char line[256];
+    snprintf(line, sizeof(line), "\n%s:\nSOCKET: %s\nLENGTH: %u\nOPCODE: %s (0x%.4X)\nDATA:\n",
+             incoming ? "CLIENT" : "SERVER", socket, static_cast<uint32>(packet.size()), opcodeName, opcode);
 
-    outTimestamp(worldLogfile);
-
-    fprintf(worldLogfile, "\n%s:\nSOCKET: %s\nLENGTH: %u\nOPCODE: %s (0x%.4X)\nDATA:\n",
-            incoming ? "CLIENT" : "SERVER",
-            socket, static_cast<uint32>(packet.size()), opcodeName, opcode);
-
+    std::string text = line;
+    text.reserve(text.size() + packet.size() * 3 + packet.size() / 16 + 4);
     size_t p = 0;
     while (p < packet.size())
     {
         for (size_t j = 0; j < 16 && p < packet.size(); ++j)
-            fprintf(worldLogfile, "%.2X ", packet[p++]);
+        {
+            snprintf(line, sizeof(line), "%.2X ", packet[p++]);
+            text += line;
+        }
 
-        fprintf(worldLogfile, "\n");
+        text += "\n";
     }
 
-    fprintf(worldLogfile, "\n\n");
-    fflush(worldLogfile);
+    text += "\n";
+    m_outputs->log.write(m_outputs->packets, Level::info, text);
 }
 
 void Log::outCharDump(const char* str, uint32 account_id, uint32 guid, const char* name)
 {
-    std::lock_guard<std::mutex> guard(m_worldLogMtx);
-
-    if (charLogfile)
-    {
-        fprintf(charLogfile, "== START DUMP == (account: %u guid: %u name: %s )\n%s\n== END DUMP ==\n", account_id, guid, name, str);
-        fflush(charLogfile);
-    }
+    std::ostringstream ss;
+    ss << "\n== START DUMP == (account: " << account_id << " guid: " << guid << " name: " << name << " )\n" << str
+       << "\n== END DUMP ==";
+    m_outputs->log.write(m_outputs->character, Level::info, ss.str());
 }
 
 void Log::outRALog(const char* str, ...)
@@ -940,19 +494,8 @@ void Log::outRALog(const char* str, ...)
     if (!str)
         return;
 
-    std::lock_guard<std::mutex> guard(m_worldLogMtx);
-    if (raLogfile)
-    {
-        va_list ap;
-        outTimestamp(raLogfile);
-        va_start(ap, str);
-        vfprintf(raLogfile, str, ap);
-        fprintf(raLogfile, "\n");
-        va_end(ap);
-        fflush(raLogfile);
-    }
-
-    fflush(stdout);
+    LOG_TEXT(text, str);
+    m_outputs->log.write(m_outputs->ra, Level::info, text);
 }
 
 void Log::outCustomLog(const char* str, ...)
@@ -960,25 +503,15 @@ void Log::outCustomLog(const char* str, ...)
     if (!str)
         return;
 
-    std::lock_guard<std::mutex> guard(m_worldLogMtx);
-    if (customLogFile)
-    {
-        va_list ap;
-        outTimestamp(customLogFile);
-        va_start(ap, str);
-        vfprintf(customLogFile, str, ap);
-        fprintf(customLogFile, "\n");
-        va_end(ap);
-        fflush(customLogFile);
-    }
-
-    fflush(stdout);
+    LOG_TEXT(text, str);
+    m_outputs->log.write(m_outputs->custom, Level::info, text);
 }
 
 void Log::WaitBeforeContinueIfNeed()
 {
     int mode = sConfig.GetIntDefault("WaitAtStartupError", 0);
 
+    sLog.Flush();
     if (mode < 0)
     {
         printf("\nPress <Enter> for continue\n");
@@ -1000,20 +533,19 @@ void Log::WaitBeforeContinueIfNeed()
 
 void Log::setScriptLibraryErrorFile(char const* fname, char const* libName)
 {
-    m_scriptLibName = libName;
-
-    if (scriptErrLogFile)
-        fclose(scriptErrLogFile);
+    m_outputs->log.remove(m_outputs->scriptFile);
+    m_outputs->script = m_outputs->log.channel(libName ? std::string("script ") + libName : "script",
+        libName ? std::string("<") + libName + " ERROR>: " : "");
 
     if (!fname)
-    {
-        scriptErrLogFile = nullptr;
         return;
-    }
 
-    std::string fileName = m_logsDir;
-    fileName.append(fname);
-    scriptErrLogFile = fopen(fileName.c_str(), "a");
+    cm::log::FileOptions file;
+    file.path = m_logsDir + fname;
+    file.pattern = "%Y-%m-%d %H:%M:%S %v";
+    file.channels = { libName ? std::string("script ") + libName : "script" };
+    if (auto const output = m_outputs->log.add_file(file))
+        m_outputs->scriptFile = *output;
 }
 
 void outstring_log()
@@ -1112,14 +644,7 @@ void script_error_log(const char* str, ...)
 
 void Log::traceLog()
 {
-    std::lock_guard<std::mutex> guard(m_worldLogMtx);
-    if (customLogFile)
-    {
-        fprintf(customLogFile, "%s\n", GetTraceLog().data());
-        fflush(customLogFile);
-    }
-
-    fflush(stdout);
+    outCustomLog("%s", GetTraceLog().c_str());
 }
 
 // has to be in a locked enviroment on linux

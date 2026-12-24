@@ -19,6 +19,7 @@
 #include <stdio.h>
 
 #include "Util/ProgressBar.h"
+#include "Log/Log.h"
 #include "Util/Errors.h"
 
 bool BarGoLink::m_showOutput = true;
@@ -54,6 +55,7 @@ void BarGoLink::init(size_t row_count)
     if (!m_showOutput)
         return;
 
+    sLog.Flush();                                           // the lines before the bar are above it
 #ifdef _WIN32
     printf("\x3D");
 #else

@@ -57,6 +57,8 @@ message(STATUS
                                 when neither this nor SYSTEM_<name> is set
     SYSTEM_ZLIB, SYSTEM_BZIP2, SYSTEM_SQLITE
                             Use the one installed on the system
+    USE_LOCAL_CM_BASE       Use the folder cm_base beside this one, when there is one, to
+                                change it with the servers (default: ON)
     BUILD_SCRIPTDEV         Build scriptdev. (Disable it to speedup build
                                 in dev mode by not including scripts)
 
