@@ -139,6 +139,9 @@ class WheatyExceptionReport
         WheatyExceptionReport();
         ~WheatyExceptionReport();
 
+        // Where the report goes when the folder of the program cannot be written
+        static void SetLogsDir(char const* dir);
+
         // entry point where control comes on an unhandled exception
         static LONG WINAPI WheatyUnhandledExceptionFilter(
             PEXCEPTION_POINTERS pExceptionInfo);
@@ -179,6 +182,7 @@ class WheatyExceptionReport
         // Variables used by the class
         static TCHAR m_szLogFileName[MAX_PATH];
         static TCHAR m_szDumpFileName[MAX_PATH];
+        static TCHAR m_szLogsDir[MAX_PATH];
         static LPTOP_LEVEL_EXCEPTION_FILTER m_previousFilter;
         static _invalid_parameter_handler m_previousCrtHandler;
         static FILE* m_hReportFile;

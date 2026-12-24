@@ -146,7 +146,7 @@ void AnticheatConfig::loadConfigSettings()
     setConfig(CONFIG_UINT32_AC_MOVEMENT_CHEAT_BAD_FALL_RESET_THRESHOLD, "Movement.BadFallReset.Threshold", 1);
     setConfig(CONFIG_UINT32_AC_MOVEMENT_CHEAT_BAD_FALL_RESET_PENALTY, "Movement.BadFallReset.Penalty", CHEAT_ACTION_INFO_LOG | CHEAT_ACTION_PROMPT_LOG | CHEAT_ACTION_KICK);
     setConfig(CONFIG_BOOL_AC_WARDEN_ENABLED, "Warden.Enable", true);
-    m_wardenModuleDir = GetStringDefault("Warden.ModuleDir", "warden_modules");
+    m_wardenModuleDir = FindFile(GetStringDefault("Warden.ModuleDir", "warden_modules"));
 }
 
 bool AnticheatConfig::CheckResponse(CheatType cheatType, uint32 tickCount, uint32 totalCount, uint32 &actionMask) const

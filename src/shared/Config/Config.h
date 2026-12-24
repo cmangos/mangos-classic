@@ -46,6 +46,10 @@ class Config
         float GetFloatDefault(const std::string& name, float def) const;
 
         const std::string& GetFilename() const { return m_filename; }
+
+        // A file or a folder that comes with the server: in the current folder, else beside the main configuration file,
+        // else beside the program. A whole path: a daemon changes its current folder. As it is given when it is nowhere
+        static std::string FindFile(std::string const& name);
         std::mutex m_configLock;
 };
 

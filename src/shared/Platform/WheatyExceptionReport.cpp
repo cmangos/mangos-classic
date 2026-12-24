@@ -53,6 +53,7 @@ inline LPTSTR ErrorMessage(DWORD dw)
 #pragma init_seg(lib)
 TCHAR WheatyExceptionReport::m_szLogFileName[MAX_PATH];
 TCHAR WheatyExceptionReport::m_szDumpFileName[MAX_PATH];
+TCHAR WheatyExceptionReport::m_szLogsDir[MAX_PATH];
 LPTOP_LEVEL_EXCEPTION_FILTER WheatyExceptionReport::m_previousFilter;
 _invalid_parameter_handler WheatyExceptionReport::m_previousCrtHandler;
 FILE* WheatyExceptionReport::m_hReportFile;
@@ -99,6 +100,13 @@ WheatyExceptionReport::~WheatyExceptionReport()
     ClearSymbols();
 }
 
+void WheatyExceptionReport::SetLogsDir(char const* dir)
+{
+    // A whole path: the current folder may change before a crash
+    if (!*dir || !GetFullPathName(dir, MAX_PATH, m_szLogsDir, nullptr))
+        m_szLogsDir[0] = 0;
+}
+
 //===========================================================
 // Entry point where control comes on an unhandled exception
 //===========================================================
@@ -120,34 +128,40 @@ PEXCEPTION_POINTERS pExceptionInfo)
     pos[0] = '\0';
     ++pos;
 
-    TCHAR crash_folder_path[MAX_PATH];
-    sprintf_s(crash_folder_path, "%s\\%s", module_folder_name, CrashFolder);
-    if (!CreateDirectory(crash_folder_path, nullptr))
-    {
-        if (GetLastError() != ERROR_ALREADY_EXISTS)
-            return 0;
-    }
-
     TCHAR shortHash[9];
     memset(shortHash, '\0', sizeof(shortHash));
     sprintf(shortHash, _T("%.8s"), REVISION_ID);
     SYSTEMTIME systime;
     GetLocalTime(&systime);
-    sprintf(m_szDumpFileName, "%s\\%s_%s_[%u-%u_%u-%u-%u].dmp",
-        crash_folder_path, shortHash, pos, systime.wDay, systime.wMonth, systime.wHour, systime.wMinute, systime.wSecond);
 
-    _stprintf(m_szLogFileName, _T("%s\\%s_%s_[%u-%u_%u-%u-%u].txt"),
-        crash_folder_path, shortHash, pos, systime.wDay, systime.wMonth, systime.wHour, systime.wMinute, systime.wSecond);
+    // The folder of the program may be protected: then in LogsDir
+    m_hDumpFile = INVALID_HANDLE_VALUE;
+    for (TCHAR const* folder : { static_cast<TCHAR const*>(module_folder_name), static_cast<TCHAR const*>(m_szLogsDir) })
+    {
+        if (!folder[0] || m_hDumpFile != INVALID_HANDLE_VALUE)
+            continue;
 
-    m_hDumpFile = CreateFile(m_szDumpFileName,
-        GENERIC_WRITE,
-        0,
-        nullptr,
-        OPEN_ALWAYS,
-        FILE_FLAG_WRITE_THROUGH,
-        nullptr);
+        TCHAR crash_folder_path[MAX_PATH];
+        if (_snprintf_s(crash_folder_path, _TRUNCATE, "%s\\%s", folder, CrashFolder) < 0)
+            continue;
+        CreateDirectory(crash_folder_path, nullptr);
 
-    if (m_hDumpFile)
+        if (_snprintf_s(m_szDumpFileName, _TRUNCATE, "%s\\%s_%s_[%u-%u_%u-%u-%u].dmp",
+            crash_folder_path, shortHash, pos, systime.wDay, systime.wMonth, systime.wHour, systime.wMinute, systime.wSecond) < 0)
+            continue;
+        _snprintf_s(m_szLogFileName, _TRUNCATE, "%s\\%s_%s_[%u-%u_%u-%u-%u].txt",
+            crash_folder_path, shortHash, pos, systime.wDay, systime.wMonth, systime.wHour, systime.wMinute, systime.wSecond);
+
+        m_hDumpFile = CreateFile(m_szDumpFileName,
+            GENERIC_WRITE,
+            0,
+            nullptr,
+            OPEN_ALWAYS,
+            FILE_FLAG_WRITE_THROUGH,
+            nullptr);
+    }
+
+    if (m_hDumpFile != INVALID_HANDLE_VALUE)
     {
         MINIDUMP_EXCEPTION_INFORMATION info;
         info.ClientPointers = FALSE;

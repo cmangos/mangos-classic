@@ -23,8 +23,11 @@
 
 #include <boost/algorithm/string.hpp>
 
+#include <cm/paths/Paths.h>
+
 #include <unordered_map>
 #include <string>
+#include <filesystem>
 #include <fstream>
 #include <cstdlib>
 #include <optional>
@@ -36,10 +39,23 @@ std::optional<std::string> EnvVarForIniKey(std::string const&, std::string const
 
 bool Config::SetSource(const std::string& file, const std::string& envVarPrefix)
 {
-    m_filename = file;
+    m_filename = FindFile(file);
     m_envVarPrefix = envVarPrefix;
 
     return Reload();
+}
+
+std::string Config::FindFile(std::string const& name)
+{
+    try
+    {
+        std::filesystem::path const found = cm::paths::find(name, std::filesystem::path(sConfig.GetFilename()).parent_path());
+        return std::filesystem::exists(found) ? std::filesystem::absolute(found).lexically_normal().string() : name;
+    }
+    catch (std::exception const&)                           // a path this system cannot write
+    {
+        return name;
+    }
 }
 
 bool Config::Reload()

@@ -175,8 +175,12 @@ if(WIN32)
   )
 endif()
 
-# For Unix systems set the rpath so that libraries are found
-set(CMAKE_INSTALL_RPATH ../${LIBS_FOLDER_NAME})
+# For Unix systems set the rpath so that libraries are found, from the folder of the program and not the current one
+if(APPLE)
+  set(CMAKE_INSTALL_RPATH "@loader_path/../${LIBS_FOLDER_NAME}")
+else()
+  set(CMAKE_INSTALL_RPATH "$ORIGIN/../${LIBS_FOLDER_NAME}")
+endif()
 set(CMAKE_INSTALL_NAME_DIR ${LIBS_DIR})
 
 # Win32 delivered packages

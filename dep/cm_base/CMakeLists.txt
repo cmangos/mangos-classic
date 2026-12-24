@@ -42,7 +42,7 @@ else()
 endif()
 
 set(CM_TESTS OFF CACHE BOOL "Build the tests of cm_base" FORCE)
-set(CM_BASE_PARTS log CACHE STRING "Parts of cm_base to build" FORCE)
+set(CM_BASE_PARTS log paths CACHE STRING "Parts of cm_base to build" FORCE)
 
 if(CM_BASE_USED)
   FetchContent_Declare(cm_base SOURCE_DIR "${CM_BASE_USED}")

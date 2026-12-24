@@ -32,11 +32,12 @@
 #include <openssl/opensslv.h>
 #include <openssl/crypto.h>
 #include <openssl/provider.h>
+#include <cm/paths/Paths.h>
+#include <filesystem>
 #include <openssl/err.h>
 
 #include <boost/program_options.hpp>
 #include <boost/version.hpp>
-#include <boost/filesystem.hpp>
 
 #include <iostream>
 #include <string>
@@ -47,6 +48,9 @@
 
 #ifdef _WIN32
 #include "Platform/ServiceWin32.h"
+#ifdef _MSC_VER
+#include "Platform/WheatyExceptionReport.h"
+#endif
 char serviceName[] = "mangosd";
 char serviceLongName[] = "MaNGOS world service";
 char serviceDescription[] = "Massive Network Game Object Server";
@@ -151,6 +155,10 @@ int main(int argc, char* argv[])
         return 1;
     }
 
+#if defined(_WIN32) && defined(_MSC_VER)
+    WheatyExceptionReport::SetLogsDir(sConfig.GetStringDefault("LogsDir").c_str());
+#endif
+
 #ifndef _WIN32                                               // posix daemon commands need apply after config read
     if (vm.count("s"))
     {
@@ -181,13 +189,14 @@ int main(int argc, char* argv[])
     sLog.outString("Built on %s at %s", __DATE__, __TIME__);
     sLog.outString("Built for %s", _ENDIAN_PLATFORM);
     sLog.outString("Using commit hash(%s) committed on %s", REVISION_ID, REVISION_DATE);
-    sLog.outString("Using configuration file %s.", configFile.c_str());
+    sLog.outString("Using configuration file %s.", sConfig.GetFilename().c_str());
 
     DETAIL_LOG("%s (Library: %s)", OPENSSL_VERSION_TEXT, OpenSSL_version(OPENSSL_VERSION));
     // Load OpenSSL 3.0+ providers
 #ifdef _WIN32
-    // For bundled OpenSSL library
-    OSSL_PROVIDER_set_default_search_path(nullptr, boost::filesystem::current_path().string().c_str());
+    // For bundled OpenSSL library: in the current folder, or beside this program
+    std::filesystem::path const legacyModule = std::filesystem::absolute(cm::paths::find("legacy.dll"));
+    OSSL_PROVIDER_set_default_search_path(nullptr, legacyModule.parent_path().string().c_str());
 #endif
     OSSL_PROVIDER* openssl_legacy = OSSL_PROVIDER_load(nullptr, "legacy");
     if (!openssl_legacy)

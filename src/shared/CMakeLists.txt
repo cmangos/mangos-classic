@@ -223,7 +223,7 @@ target_include_directories(${LIBRARY_NAME}
 )
 
 target_link_libraries(${LIBRARY_NAME} PUBLIC cmangos-compile-option-interface)
-target_link_libraries(${LIBRARY_NAME} PRIVATE cm::log)
+target_link_libraries(${LIBRARY_NAME} PRIVATE cm::log PUBLIC cm::paths)
 
 if(UNIX)
   target_link_libraries(${LIBRARY_NAME}
