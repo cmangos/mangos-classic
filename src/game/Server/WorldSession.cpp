@@ -450,7 +450,6 @@ bool WorldSession::Update(uint32 diff)
         {
             if (m_requestSocket)
             {
-                std::lock_guard<std::mutex> guard(m_recvQueueLock);
                 if (!IsOffline())
                     SetOffline();
 
