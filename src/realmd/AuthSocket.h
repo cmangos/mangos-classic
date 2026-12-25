@@ -23,8 +23,6 @@
 #ifndef _AUTHSOCKET_H
 #define _AUTHSOCKET_H
 
-
-
 #define BOOST_BIND_NO_PLACEHOLDERS 1
 
 #include "Common.h"
@@ -33,7 +31,7 @@
 #include "Auth/SRP6.h"
 #include "Util/ByteBuffer.h"
 
-#include "Network/AsyncSocket.hpp"
+#include <cm/net/Connection.h>
 
 #include <boost/asio.hpp>
 
@@ -44,14 +42,15 @@
 struct sAuthLogonProof_C;
 struct sAuthLogonPinData_C;
 
-class AuthSocket : public MaNGOS::AsyncSocket<AuthSocket>
+class AuthSocket
 {
     public:
         const static int s_BYTE_SIZE = 32;
 
-        AuthSocket(boost::asio::io_context& context);
+        explicit AuthSocket(std::shared_ptr<cm::net::Connection> connection);
 
-        bool OnOpen() override;
+        /// The whole life of the connection, to its end
+        boost::asio::awaitable<void> Run();
 
         void SendProof(Sha1Hash sha);
         void LoadRealmlist(ByteBuffer& pkt, uint32 acctid, uint8 accountSecurityLevel = 0);
@@ -63,20 +62,27 @@ class AuthSocket : public MaNGOS::AsyncSocket<AuthSocket>
         uint8 getEligibleRealmCount(uint8 accountSecurityLevel);
 
         bool VerifyVersion(uint8 const* a, int32 aLength, uint8 const* versionProof, bool isReconnect);
-        bool _HandleLogonChallenge();
-        bool _HandleLogonProof();
-        bool _HandleReconnectChallenge();
-        bool _HandleReconnectProof();
-        bool _HandleRealmList();
+        // The commands of the client; false: the connection ends, once what was written has left
+        boost::asio::awaitable<bool> _HandleLogonChallenge();
+        boost::asio::awaitable<bool> _HandleLogonProof();
+        boost::asio::awaitable<bool> _HandleReconnectChallenge();
+        boost::asio::awaitable<bool> _HandleReconnectProof();
+        boost::asio::awaitable<bool> _HandleRealmList();
         // data transfer handle for patch
 
-        bool _HandleXferResume();
-        bool _HandleXferCancel();
-        bool _HandleXferAccept();
+        boost::asio::awaitable<bool> _HandleXferResume();
+        boost::asio::awaitable<bool> _HandleXferCancel();
+        boost::asio::awaitable<bool> _HandleXferAccept();
 
     private:
-        void verifyVersionAndFinalizeAuthentication(std::shared_ptr<sAuthLogonProof_C> lp);
-        void ArmTimeoutTimer();
+        boost::asio::awaitable<bool> Read(void* buffer, std::size_t size);
+        void Write(void const* buffer, std::size_t size);
+        void Close() { m_connection->close(); }
+        std::string const& GetRemoteAddress() const { return m_connection->address(); }
+
+        bool verifyVersionAndFinalizeAuthentication(sAuthLogonProof_C const& lp);
+
+        std::shared_ptr<cm::net::Connection> const m_connection;
 
         enum eStatus
         {
@@ -106,10 +112,6 @@ class AuthSocket : public MaNGOS::AsyncSocket<AuthSocket>
         BigNumber m_serverSecuritySalt;
         uint32 m_gridSeed = 0;
         bool m_promptPin = false;
-
-        boost::asio::system_timer m_timeoutTimer;
-
-        virtual bool ProcessIncomingData() override;
 };
 #endif
 /// @}

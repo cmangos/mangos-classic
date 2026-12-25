@@ -182,7 +182,7 @@ typedef struct AuthHandler
 {
     eAuthCmd cmd;
     uint32 status;
-    bool (AuthSocket::*handler)(void);
+    boost::asio::awaitable<bool> (AuthSocket::*handler)();
 } AuthHandler;
 
 std::array<uint8, 16> VersionChallenge = { { 0xBA, 0xA3, 0x1E, 0x99, 0xA0, 0x0B, 0x21, 0x57, 0xFC, 0x37, 0x3F, 0xB3, 0x69, 0xCD, 0xD2, 0xF1 } };
@@ -195,35 +195,28 @@ const char logonProofVersionInvalid[2] = { CMD_AUTH_LOGON_PROOF, AUTH_LOGON_FAIL
 const char logonProofUnknownAccountPinInvalid[4] = { CMD_AUTH_LOGON_PROOF, AUTH_LOGON_FAILED_UNKNOWN_ACCOUNT, 3, 0 };
 
 /// Constructor - set the N and g values for SRP6
-AuthSocket::AuthSocket(boost::asio::io_context& context)
-    : AsyncSocket<AuthSocket>(context), _status(STATUS_CHALLENGE), _build(0), _accountSecurityLevel(SEC_PLAYER), m_timeoutTimer(context)
+AuthSocket::AuthSocket(std::shared_ptr<cm::net::Connection> connection)
+    : m_connection(std::move(connection)), _status(STATUS_CHALLENGE), _build(0), _accountSecurityLevel(SEC_PLAYER)
 {
 }
 
-void AuthSocket::ArmTimeoutTimer()
+boost::asio::awaitable<bool> AuthSocket::Read(void* buffer, std::size_t size)
 {
-    m_timeoutTimer.expires_after(std::chrono::seconds(30));
-    m_timeoutTimer.async_wait([&] (const boost::system::error_code& error)
-    {
-        // Timer was not cancelled, take necessary action.
-        if (error == boost::asio::error::operation_aborted)
-            return;
+    auto const bytes = co_await m_connection->read(size);
+    if (!bytes)
+        co_return false;
 
-        // Close socket if timer runs out
-        if (!IsClosed())
-            Close();
-    });
+    std::copy(bytes->begin(), bytes->end(), static_cast<uint8*>(buffer));
+    co_return true;
 }
 
-bool AuthSocket::OnOpen()
+void AuthSocket::Write(void const* buffer, std::size_t size)
 {
-    ArmTimeoutTimer();
-
-    return true;
+    m_connection->send({ static_cast<uint8 const*>(buffer), size });
 }
 
-/// Read the packet from the client
-bool AuthSocket::ProcessIncomingData()
+/// The commands of the client, one by one, until one that ends the connection
+boost::asio::awaitable<void> AuthSocket::Run()
 {
     // benchmarking has demonstrated that this lookup method is faster than std::map
     const static AuthHandler table[] =
@@ -238,58 +231,40 @@ bool AuthSocket::ProcessIncomingData()
         { CMD_XFER_CANCEL,              STATUS_PATCH,       &AuthSocket::_HandleXferCancel          }
     };
 
-    const int tableLength = sizeof(table) / sizeof(AuthHandler);
-
-    std::shared_ptr<eAuthCmd> cmd = std::make_shared<eAuthCmd>();
-    Read((char*)cmd.get(), sizeof(eAuthCmd), [self = shared_from_this(), cmd, tableLength](const boost::system::error_code& error, std::size_t /*read*/)
+    while (true)
     {
-        if (error)
-        {
-            self->Close();
-            return;
-        }
+        // for a whole command, from the one before
+        m_connection->expires_after(std::chrono::seconds(30));
 
-        int i;
+        uint8 cmd;
+        if (!co_await Read(&cmd, sizeof(cmd)))
+            break;
+
         // Circle through known commands and call the correct command handler
-        for (i = 0; i < tableLength; ++i)
+        auto const handler = std::find_if(std::begin(table), std::end(table), [cmd](AuthHandler const& entry) { return entry.cmd == cmd; });
+        if (handler == std::end(table))
         {
-            if (table[i].cmd != *cmd)
-                continue;
-
-            // unauthorized
-            DEBUG_LOG("[Auth] Status %u, table status %u", self->_status, table[i].status);
-
-            if (table[i].status != self->_status)
-            {
-                DEBUG_LOG("[Auth] Received unauthorized command %u length", *cmd);
-                return;
-            }
-
-            DEBUG_LOG("[Auth] Got data for cmd %u", *cmd);
-
-            if (!(*self.*table[i].handler)())
-            {
-                DEBUG_LOG("[Auth] Command handler failed for cmd %u", *cmd);
-                return;
-            }
-
+            DEBUG_LOG("[Auth] Got unknown packet %u", cmd);
             break;
         }
 
-        // did we iterate over the entire command table, finding nothing? if so, punt!
-        if (i == tableLength)
+        DEBUG_LOG("[Auth] Status %u, table status %u", _status, handler->status);
+
+        // unauthorized
+        if (handler->status != _status)
         {
-            DEBUG_LOG("[Auth] Got unknown packet %u", *cmd);
-            return;
+            DEBUG_LOG("[Auth] Received unauthorized command %u", cmd);
+            break;
         }
 
-        // if we reach here, it means that a valid opcode was found and the handler completed successfully;
-        // re-arm the timeout: a client that goes on to send a command out of order or with an unknown opcode (which
-        // are otherwise ignored without closing the socket) still gets disconnected eventually
-        self->ArmTimeoutTimer();
-    });
+        DEBUG_LOG("[Auth] Got data for cmd %u", cmd);
 
-    return true;
+        if (!co_await (this->*handler->handler)())
+        {
+            DEBUG_LOG("[Auth] Connection ends after cmd %u", cmd);
+            break;
+        }
+    }
 }
 
 void AuthSocket::SendProof(Sha1Hash sha)
@@ -300,13 +275,13 @@ void AuthSocket::SendProof(Sha1Hash sha)
         case 6005:                                          // 1.12.2
         case 6141:                                          // 1.12.3
         {
-            std::shared_ptr<sAuthLogonProof_S_BUILD_6005> proof = std::make_shared<sAuthLogonProof_S_BUILD_6005>();
-            memcpy(proof->M2, sha.GetDigest(), 20);
-            proof->cmd = CMD_AUTH_LOGON_PROOF;
-            proof->error = 0;
-            proof->LoginFlags = 0x00;
+            sAuthLogonProof_S_BUILD_6005 proof;
+            memcpy(proof.M2, sha.GetDigest(), 20);
+            proof.cmd = CMD_AUTH_LOGON_PROOF;
+            proof.error = 0;
+            proof.LoginFlags = 0x00;
 
-            Write((const char*)proof.get(), sizeof(sAuthLogonProof_S_BUILD_6005), [self = shared_from_this(), proof](const boost::system::error_code& /*error*/, std::size_t /*written*/) {});
+            Write((const char*)&proof, sizeof(sAuthLogonProof_S_BUILD_6005));
             break;
         }
         case 8606:                                          // 2.4.3
@@ -317,575 +292,510 @@ void AuthSocket::SendProof(Sha1Hash sha)
         case 12340:                                         // 3.3.5a
         default:                                            // or later
         {
-            std::shared_ptr<sAuthLogonProof_S> proof = std::make_shared<sAuthLogonProof_S>();
-            memcpy(proof->M2, sha.GetDigest(), 20);
-            proof->cmd = CMD_AUTH_LOGON_PROOF;
-            proof->error = 0;
-            proof->accountFlags = ACCOUNT_FLAG_PROPASS;
-            proof->surveyId = 0x00000000;
-            proof->unkFlags = 0x0000;
+            sAuthLogonProof_S proof;
+            memcpy(proof.M2, sha.GetDigest(), 20);
+            proof.cmd = CMD_AUTH_LOGON_PROOF;
+            proof.error = 0;
+            proof.accountFlags = ACCOUNT_FLAG_PROPASS;
+            proof.surveyId = 0x00000000;
+            proof.unkFlags = 0x0000;
 
-            Write((const char*)proof.get(), sizeof(sAuthLogonProof_S), [self = shared_from_this(), proof](const boost::system::error_code& /*error*/, std::size_t /*written*/) {});
+            Write((const char*)&proof, sizeof(sAuthLogonProof_S));
             break;
         }
     }
 }
 
 /// Logon Challenge command handler
-bool AuthSocket::_HandleLogonChallenge()
+boost::asio::awaitable<bool> AuthSocket::_HandleLogonChallenge()
 {
     DEBUG_LOG("Entering _HandleLogonChallenge");
-    std::shared_ptr<sAuthLogonChallengeHeader> header = std::make_shared<sAuthLogonChallengeHeader>();
+    sAuthLogonChallengeHeader header;
 
-    Read((char*)header.get(), sizeof(sAuthLogonChallengeHeader), [self = shared_from_this(), header](const boost::system::error_code& error, std::size_t /*read*/)
+    if (!co_await Read(&header, sizeof(header)))
+        co_return false;
+
+    uint16* pUint16 = reinterpret_cast<uint16*>(&header);
+    EndianConvert(*pUint16);
+    uint16 remaining = header.size;
+
+    if ((remaining < sizeof(sAuthLogonChallengeBody) - AUTH_LOGON_MAX_NAME))
+        co_return false;
+
+    if (remaining > sizeof(sAuthLogonChallengeBody))
     {
-        if (error)
+        sLog.outError("[AuthChallenge] Oversized logon challenge body (%u bytes) from %s, closing connection.", remaining, GetRemoteAddress().c_str());
+        Close();
+        co_return false;
+    }
+
+    DEBUG_LOG("[AuthChallenge] got header, body is %#04x bytes", remaining);
+
+    ///- Session is closed unless overriden
+    _status = STATUS_CLOSED;
+
+    sAuthLogonChallengeBody body{};
+    ///- Read the remaining of the packet
+    if (!co_await Read(&body, remaining))
+        co_return false;
+
+    if (body.userName_len > AUTH_LOGON_MAX_NAME)
+        co_return false;
+
+    body.userName[body.userName_len] = '\0';
+
+    DEBUG_LOG("[AuthChallenge] got full packet, %#04x bytes", header.size);
+    DEBUG_LOG("[AuthChallenge] name(%d): '%s'", body.userName_len, body.userName);
+
+    // BigEndian code, nop in little endian case
+    // size already converted
+    EndianConvert(*((uint32*)(&body.gamename[0])));
+    EndianConvert(body.build);
+    EndianConvert(*((uint32*)(&body.platform[0])));
+    EndianConvert(*((uint32*)(&body.os[0])));
+    EndianConvert(*((uint32*)(&body.country[0])));
+    EndianConvert(body.timezone_bias);
+    EndianConvert(body.ip);
+
+    ByteBuffer pkt;
+
+    _login = (const char*)body.userName;
+    _build = body.build;
+
+    // Convert uint8[4] to string, restore string order as its byte order is reversed
+    body.os[3] = '\0';
+    m_os = (char*)body.os;
+    std::reverse(m_os.begin(), m_os.end());
+    body.platform[3] = '\0';
+    m_platform = (char*)body.platform;
+    std::reverse(m_platform.begin(), m_platform.end());
+
+    m_locale.resize(sizeof(body.country));
+    m_locale.assign(body.country, (body.country + sizeof(body.country)));
+    std::reverse(m_locale.begin(), m_locale.end());
+
+    ///- Normalize account name
+    // utf8ToUpperOnlyLatin(_login); -- client already send account in expected form
+
+    // Escape the user input used in DB to avoid further SQL injection
+    // Memory will be freed on AuthSocket object destruction
+    _safelogin = _login;
+    LoginDatabase.escape_string(_safelogin);
+    _safelocale = m_locale;
+    LoginDatabase.escape_string(_safelocale);
+    LoginDatabase.escape_string(m_os);
+    LoginDatabase.escape_string(m_platform);
+
+    pkt << uint8(CMD_AUTH_LOGON_CHALLENGE);
+    pkt << uint8(0x00);
+
+    ///- Get the account details and its ban state in one query (a round trip to the database costs far more than a few extra columns)
+    // No SQL injection (escaped user name, IP address as passed by the socket)
+    auto queryResult = LoginDatabase.PQuery("SELECT a.id,a.locked,a.lockedIp,a.gmlevel,a.v,a.s,a.token,"
+        "(SELECT COUNT(*) FROM ip_banned WHERE (expires_at = banned_at OR expires_at > " _UNIXTIME_ ") AND ip = '%s'),"
+        "(SELECT COUNT(*) FROM account_banned WHERE account_id = a.id AND active = 1 AND expires_at = banned_at),"
+        "(SELECT COUNT(*) FROM account_banned WHERE account_id = a.id AND active = 1 AND expires_at <> banned_at AND expires_at > " _UNIXTIME_ ") "
+        "FROM account a WHERE a.username = '%s'", GetRemoteAddress().c_str(), _safelogin.c_str());
+
+    ///- Verify that this IP is not in the ip_banned table
+    bool ipBanned;
+    if (queryResult)
+        ipBanned = (*queryResult)[7].GetUInt32() != 0;
+    else    // unknown account: the IP ban must still be reported first
+    {
+        std::unique_ptr<QueryResult> ip_banned_result(LoginDatabase.PQuery("SELECT expires_at FROM ip_banned "
+            "WHERE (expires_at = banned_at OR expires_at > " _UNIXTIME_ ") AND ip = '%s'", GetRemoteAddress().c_str()));
+        ipBanned = ip_banned_result != nullptr;
+    }
+
+    if (ipBanned)
+    {
+        pkt << uint8(AUTH_LOGON_FAILED_FAIL_NOACCESS);
+        BASIC_LOG("[AuthChallenge] Banned ip %s tries to login!", GetRemoteAddress().c_str());
+    }
+    else
+    {
+        if (queryResult)
         {
-            self->Close();
-            return;
-        }
+            Field* fields = queryResult->Fetch();
 
-        uint16* pUint16 = reinterpret_cast<uint16*>(header.get());
-        EndianConvert(*pUint16);
-        uint16 remaining = header->size;
-
-        if ((remaining < sizeof(sAuthLogonChallengeBody) - AUTH_LOGON_MAX_NAME))
-            return;
-
-        if (remaining > sizeof(sAuthLogonChallengeBody))
-        {
-            sLog.outError("[AuthChallenge] Oversized logon challenge body (%u bytes) from %s, closing connection.", remaining, self->GetRemoteAddress().c_str());
-            self->Close();
-            return;
-        }
-
-        DEBUG_LOG("[AuthChallenge] got header, body is %#04x bytes", remaining);
-
-        ///- Session is closed unless overriden
-        self->_status = STATUS_CLOSED;
-
-        std::shared_ptr<sAuthLogonChallengeBody> body = std::make_shared<sAuthLogonChallengeBody>();
-        ///- Read the remaining of the packet
-        self->Read((char*)body.get(), remaining, [self, header, body](const boost::system::error_code& error, std::size_t /*read*/)
-        {
-            if (error)
+            ///- If the IP is 'locked', check that the player comes indeed from the correct IP address
+            bool locked = false;
+            if (fields[1].GetUInt8() == 1)               // if ip is locked
             {
-                self->Close();
-                return;
-            }
-
-            if (body->userName_len > AUTH_LOGON_MAX_NAME)
-                return;
-
-            body->userName[body->userName_len] = '\0';
-
-            DEBUG_LOG("[AuthChallenge] got full packet, %#04x bytes", header->size);
-            DEBUG_LOG("[AuthChallenge] name(%d): '%s'", body->userName_len, body->userName);
-
-            // BigEndian code, nop in little endian case
-            // size already converted
-            EndianConvert(*((uint32*)(&body->gamename[0])));
-            EndianConvert(body->build);
-            EndianConvert(*((uint32*)(&body->platform[0])));
-            EndianConvert(*((uint32*)(&body->os[0])));
-            EndianConvert(*((uint32*)(&body->country[0])));
-            EndianConvert(body->timezone_bias);
-            EndianConvert(body->ip);
-
-            std::shared_ptr<ByteBuffer> pkt = std::make_shared<ByteBuffer>();
-
-            self->_login = (const char*)body->userName;
-            self->_build = body->build;
-
-            // Convert uint8[4] to string, restore string order as its byte order is reversed
-            body->os[3] = '\0';
-            self->m_os = (char*)body->os;
-            std::reverse(self->m_os.begin(), self->m_os.end());
-            body->platform[3] = '\0';
-            self->m_platform = (char*)body->platform;
-            std::reverse(self->m_platform.begin(), self->m_platform.end());
-
-            self->m_locale.resize(sizeof(body->country));
-            self->m_locale.assign(body->country, (body->country + sizeof(body->country)));
-            std::reverse(self->m_locale.begin(), self->m_locale.end());
-
-            ///- Normalize account name
-            // utf8ToUpperOnlyLatin(_login); -- client already send account in expected form
-
-            // Escape the user input used in DB to avoid further SQL injection
-            // Memory will be freed on AuthSocket object destruction
-            self->_safelogin = self->_login;
-            LoginDatabase.escape_string(self->_safelogin);
-            self->_safelocale = self->m_locale;
-            LoginDatabase.escape_string(self->_safelocale);
-            LoginDatabase.escape_string(self->m_os);
-            LoginDatabase.escape_string(self->m_platform);
-
-            *pkt << uint8(CMD_AUTH_LOGON_CHALLENGE);
-            *pkt << uint8(0x00);
-
-            ///- Get the account details and its ban state in one query (a round trip to the database costs far more than a few extra columns)
-            // No SQL injection (escaped user name, IP address as passed by the socket)
-            auto queryResult = LoginDatabase.PQuery("SELECT a.id,a.locked,a.lockedIp,a.gmlevel,a.v,a.s,a.token,"
-                "(SELECT COUNT(*) FROM ip_banned WHERE (expires_at = banned_at OR expires_at > " _UNIXTIME_ ") AND ip = '%s'),"
-                "(SELECT COUNT(*) FROM account_banned WHERE account_id = a.id AND active = 1 AND expires_at = banned_at),"
-                "(SELECT COUNT(*) FROM account_banned WHERE account_id = a.id AND active = 1 AND expires_at <> banned_at AND expires_at > " _UNIXTIME_ ") "
-                "FROM account a WHERE a.username = '%s'", self->GetRemoteAddress().c_str(), self->_safelogin.c_str());
-
-            ///- Verify that this IP is not in the ip_banned table
-            bool ipBanned;
-            if (queryResult)
-                ipBanned = (*queryResult)[7].GetUInt32() != 0;
-            else    // unknown account: the IP ban must still be reported first
-            {
-                std::unique_ptr<QueryResult> ip_banned_result(LoginDatabase.PQuery("SELECT expires_at FROM ip_banned "
-                    "WHERE (expires_at = banned_at OR expires_at > " _UNIXTIME_ ") AND ip = '%s'", self->GetRemoteAddress().c_str()));
-                ipBanned = ip_banned_result != nullptr;
-            }
-
-            if (ipBanned)
-            {
-                *pkt << uint8(AUTH_LOGON_FAILED_FAIL_NOACCESS);
-                BASIC_LOG("[AuthChallenge] Banned ip %s tries to login!", self->GetRemoteAddress().c_str());
+                DEBUG_LOG("[AuthChallenge] Account '%s' is locked to IP - '%s'", _login.c_str(), fields[2].GetString());
+                DEBUG_LOG("[AuthChallenge] Player address is '%s'", GetRemoteAddress().c_str());
+                if (strcmp(fields[2].GetString(), GetRemoteAddress().c_str()))
+                {
+                    DEBUG_LOG("[AuthChallenge] Account IP differs");
+                    pkt << uint8(AUTH_LOGON_FAILED_SUSPENDED);
+                    locked = true;
+                }
+                else
+                    DEBUG_LOG("[AuthChallenge] Account IP matches");
             }
             else
-            {
-                if (queryResult)
-                {
-                    Field* fields = queryResult->Fetch();
+                DEBUG_LOG("[AuthChallenge] Account '%s' is not locked to ip", _login.c_str());
 
-                    ///- If the IP is 'locked', check that the player comes indeed from the correct IP address
-                    bool locked = false;
-                    if (fields[1].GetUInt8() == 1)               // if ip is locked
+            std::string databaseV = fields[4].GetCppString();
+            std::string databaseS = fields[5].GetCppString();
+            bool broken = false;
+
+            // A locked account already got its reply above: never write a second result code
+            if (!locked && (!srp.SetVerifier(databaseV.c_str()) || !srp.SetSalt(databaseS.c_str())))
+            {
+                pkt << uint8(AUTH_LOGON_FAILED_FAIL_NOACCESS);
+                DEBUG_LOG("[AuthChallenge] Broken v/s values in database for account %s!", _login.c_str());
+                broken = true;
+            }
+
+            if (!locked && !broken)
+            {
+                ///- If the account is banned, reject the logon attempt
+                const bool permanentBan = fields[8].GetUInt32() != 0;
+                if (permanentBan || fields[9].GetUInt32() != 0)
+                {
+                    if (permanentBan)
                     {
-                        DEBUG_LOG("[AuthChallenge] Account '%s' is locked to IP - '%s'", self->_login.c_str(), fields[2].GetString());
-                        DEBUG_LOG("[AuthChallenge] Player address is '%s'", self->GetRemoteAddress().c_str());
-                        if (strcmp(fields[2].GetString(), self->GetRemoteAddress().c_str()))
-                        {
-                            DEBUG_LOG("[AuthChallenge] Account IP differs");
-                            *pkt << uint8(AUTH_LOGON_FAILED_SUSPENDED);
-                            locked = true;
-                        }
-                        else
-                            DEBUG_LOG("[AuthChallenge] Account IP matches");
+                        pkt << uint8(AUTH_LOGON_FAILED_BANNED);
+                        BASIC_LOG("[AuthChallenge] Banned account %s tries to login!", _login.c_str());
                     }
                     else
-                        DEBUG_LOG("[AuthChallenge] Account '%s' is not locked to ip", self->_login.c_str());
-
-                    std::string databaseV = fields[4].GetCppString();
-                    std::string databaseS = fields[5].GetCppString();
-                    bool broken = false;
-
-                    // A locked account already got its reply above: never write a second result code
-                    if (!locked && (!self->srp.SetVerifier(databaseV.c_str()) || !self->srp.SetSalt(databaseS.c_str())))
                     {
-                        *pkt << uint8(AUTH_LOGON_FAILED_FAIL_NOACCESS);
-                        DEBUG_LOG("[AuthChallenge] Broken v/s values in database for account %s!", self->_login.c_str());
-                        broken = true;
-                    }
-
-                    if (!locked && !broken)
-                    {
-                        ///- If the account is banned, reject the logon attempt
-                        const bool permanentBan = fields[8].GetUInt32() != 0;
-                        if (permanentBan || fields[9].GetUInt32() != 0)
-                        {
-                            if (permanentBan)
-                            {
-                                *pkt << uint8(AUTH_LOGON_FAILED_BANNED);
-                                BASIC_LOG("[AuthChallenge] Banned account %s tries to login!", self->_login.c_str());
-                            }
-                            else
-                            {
-                                *pkt << uint8(AUTH_LOGON_FAILED_SUSPENDED);
-                                BASIC_LOG("[AuthChallenge] Temporarily banned account %s tries to login!", self->_login.c_str());
-                            }
-                        }
-                        else
-                        {
-                            DEBUG_LOG("database authentication values: v='%s' s='%s'", databaseV.c_str(), databaseS.c_str());
-                            self->BuildLogonChallengeSuccess(*pkt, databaseV.c_str(), databaseS.c_str(), fields[3].GetUInt8(), fields[6].GetCppString());
-                        }
+                        pkt << uint8(AUTH_LOGON_FAILED_SUSPENDED);
+                        BASIC_LOG("[AuthChallenge] Temporarily banned account %s tries to login!", _login.c_str());
                     }
                 }
                 else
                 {
-                    // Unknown account: a fake, but stable (same username -> same challenge every time) and
-                    // never-matchable challenge, so the client cannot tell this apart from a real but wrong password.
-                    // Answering AUTH_LOGON_FAILED_UNKNOWN_ACCOUNT here would let an attacker enumerate valid account names.
-                    // Case-fold the name first: the account lookup above is case-insensitive (DB default collation), so a
-                    // real account gives the same v/s for any casing of its name. Hashing the raw, unfolded name here
-                    // would make two casings of the same unknown name look like two different accounts, and (since a
-                    // real account's answer does not vary with casing either) that mismatch would itself tell a fake
-                    // challenge apart from a real one.
-                    std::string foldedLogin = self->_login;
-                    std::transform(foldedLogin.begin(), foldedLogin.end(), foldedLogin.begin(),
-                        [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
-
-                    std::vector<uint8> vBytes = ExpandFakeSecret(GetFakeAccountSecret(), foldedLogin, "v", false);
-                    BigNumber fakeV;
-                    fakeV.SetBinary(vBytes.data(), vBytes.size());
-
-                    std::vector<uint8> sBytes = ExpandFakeSecret(GetFakeAccountSecret(), foldedLogin, "s", true);
-                    BigNumber fakeS;
-                    fakeS.SetBinary(sBytes.data(), sBytes.size());
-
-                    const char* v_hex = fakeV.AsHexStr();
-                    const char* s_hex = fakeS.AsHexStr();
-                    self->BuildLogonChallengeSuccess(*pkt, v_hex, s_hex, 0, "");
-                    OPENSSL_free((void*)v_hex);
-                    OPENSSL_free((void*)s_hex);
+                    DEBUG_LOG("database authentication values: v='%s' s='%s'", databaseV.c_str(), databaseS.c_str());
+                    BuildLogonChallengeSuccess(pkt, databaseV.c_str(), databaseS.c_str(), fields[3].GetUInt8(), fields[6].GetCppString());
                 }
             }
-
-            self->Write((const char*)pkt->contents(), pkt->size(), [self, pkt](const boost::system::error_code& /*error*/, std::size_t /*written*/) {});
-            self->ProcessIncomingData();
-        });
-    });
-
-    return true;
-}
-
-/// Logon Proof command handler
-bool AuthSocket::_HandleLogonProof()
-{
-    DEBUG_LOG("Entering _HandleLogonProof");
-    ///- Read the packet
-    std::shared_ptr<sAuthLogonProof_C> lp = std::make_shared<sAuthLogonProof_C>();
-    auto size = sAuthLogonProof_C::getSize(m_promptPin);
-    Read((char*)lp.get(), size, [self = shared_from_this(), lp](const boost::system::error_code& error, std::size_t /*read*/)
-    {
-        if (error)
-        {
-            self->Close();
-            return;
-        }
-
-        ///- Session is closed unless overriden
-        self->_status = STATUS_CLOSED;
-
-        /// <ul><li> If the client has no valid version
-        if (!FindBuildInfo(self->_build))
-        {
-            // no patch found
-            std::shared_ptr<ByteBuffer> pkt = std::make_shared<ByteBuffer>();
-            *pkt << uint8(CMD_AUTH_LOGON_CHALLENGE);
-            *pkt << uint8(0x00);
-            *pkt << uint8(AUTH_LOGON_FAILED_VERSION_INVALID);
-
-            BASIC_LOG("[AuthChallenge] Account %s tried to login with invalid client version %u!", self->_login.c_str(), self->_build);
-            self->Write((const char*)pkt->contents(), pkt->size(), [self, pkt](const boost::system::error_code& /*error*/, std::size_t /*written*/) { self->Close();});
-            return;
-        }
-        /// </ul>
-
-        ///- Continue the SRP6 calculation based on data received from the client
-        if (!self->srp.CalculateSessionKey(lp->A, 32))
-        {
-            BASIC_LOG("[AuthChallenge] Session calculation failed for account %s!", self->_login.c_str());
-            return;
-        }
-
-        self->srp.HashSessionKey();
-        self->srp.CalculateProof(self->_login);
-
-        ///- Check if SRP6 results match (password is correct), else send an error
-        if (!self->srp.Proof(lp->M1, 20))
-        {
-            if (self->_build > 6141 && (lp->securityFlags & SECURITY_FLAG_AUTHENTICATOR || !self->_token.empty()))
-            {
-                std::shared_ptr<uint8> pinCount = std::make_shared<uint8>();
-                self->Read((char*)pinCount.get(), sizeof(uint8), [self, pinCount, lp](const boost::system::error_code& error, std::size_t /*read*/)
-                {
-                    if (error || *pinCount > 16)
-                    {
-                        self->Write(logonProofUnknownAccountPinInvalid, sizeof(logonProofUnknownAccountPinInvalid), [self](const boost::system::error_code& /*error*/, std::size_t /*written*/) { self->Close();});
-                        return;
-                    }
-
-                    std::shared_ptr<std::vector<uint8>> keys = std::make_shared<std::vector<uint8>>(*pinCount + 1);
-                    self->Read((char*)keys->data(), sizeof(uint8) * *pinCount, [self, pinCount, keys, lp](const boost::system::error_code& error, std::size_t /*read*/)
-                    {
-                        if (error)
-                        {
-                            self->Write(logonProofUnknownAccountPinInvalid, sizeof(logonProofUnknownAccountPinInvalid), [self](const boost::system::error_code& /*error*/, std::size_t /*written*/) { self->Close();});
-                            return;
-                        }
-
-                        (*keys)[*pinCount] = '\0';
-                        auto ServerToken = self->generateToken(self->_token.c_str());
-                        auto clientToken = atoi((const char*)keys->data());
-                        if (ServerToken != clientToken)
-                        {
-                            BASIC_LOG("[AuthChallenge] Account %s tried to login with wrong pincode! Given %u Expected %u Pin Count: %u", self->_login.c_str(), clientToken, ServerToken, *pinCount);
-                            self->RegisterFailedLogin();
-                            self->Write(logonProofUnknownAccount, sizeof(logonProofUnknownAccount), [self](const boost::system::error_code& /*error*/, std::size_t /*written*/) {});
-                            return;
-                        }
-
-                        self->verifyVersionAndFinalizeAuthentication(lp);
-                    });
-                });
-                return;
-            }
-
-            // m_promptPin is server-side state set during the challenge (token present, build <= 6141): it does not
-            // depend on what the client sends in securityFlags
-            if (self->m_promptPin)
-            {
-                int32 serverToken = self->generateToken(self->_token.c_str());
-                if (!self->VerifyPinData(serverToken, lp->pinData))
-                {
-                    BASIC_LOG("[AuthChallenge] Account %s tried to login with wrong pincode!", self->_login.c_str());
-                    self->RegisterFailedLogin();
-                    self->Write(logonProofUnknownAccount, sizeof(logonProofUnknownAccount), [self](const boost::system::error_code& /*error*/, std::size_t /*written*/) {});
-                    return;
-                }
-            }
-
-            self->verifyVersionAndFinalizeAuthentication(lp);
         }
         else
         {
-            if (self->_build > 6005)                                  // > 1.12.2
-            {
-                self->Write(logonProofUnknownAccount, sizeof(logonProofUnknownAccount), [self](const boost::system::error_code& /*error*/, std::size_t /*written*/) {});
-            }
-            else
-            {
-                // 1.x not react incorrectly at 4-byte message use 3 as real error
-                self->Write(logonProofUnknownAccountVanilla, sizeof(logonProofUnknownAccountVanilla), [self](const boost::system::error_code& /*error*/, std::size_t /*written*/) {});
-            }
+            // Unknown account: a fake, but stable (same username -> same challenge every time) and
+            // never-matchable challenge, so the client cannot tell this apart from a real but wrong password.
+            // Answering AUTH_LOGON_FAILED_UNKNOWN_ACCOUNT here would let an attacker enumerate valid account names.
+            // Case-fold the name first: the account lookup above is case-insensitive (DB default collation), so a
+            // real account gives the same v/s for any casing of its name. Hashing the raw, unfolded name here
+            // would make two casings of the same unknown name look like two different accounts, and (since a
+            // real account's answer does not vary with casing either) that mismatch would itself tell a fake
+            // challenge apart from a real one.
+            std::string foldedLogin = _login;
+            std::transform(foldedLogin.begin(), foldedLogin.end(), foldedLogin.begin(),
+                [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
 
-            BASIC_LOG("[AuthChallenge] account %s tried to login with wrong password!", self->_login.c_str());
-            self->RegisterFailedLogin();
-            self->ProcessIncomingData();
+            std::vector<uint8> vBytes = ExpandFakeSecret(GetFakeAccountSecret(), foldedLogin, "v", false);
+            BigNumber fakeV;
+            fakeV.SetBinary(vBytes.data(), vBytes.size());
+
+            std::vector<uint8> sBytes = ExpandFakeSecret(GetFakeAccountSecret(), foldedLogin, "s", true);
+            BigNumber fakeS;
+            fakeS.SetBinary(sBytes.data(), sBytes.size());
+
+            const char* v_hex = fakeV.AsHexStr();
+            const char* s_hex = fakeS.AsHexStr();
+            BuildLogonChallengeSuccess(pkt, v_hex, s_hex, 0, "");
+            OPENSSL_free((void*)v_hex);
+            OPENSSL_free((void*)s_hex);
         }
-    });
+    }
 
-    return true;
+    Write((const char*)pkt.contents(), pkt.size());
+    co_return true;
+}
+
+/// Logon Proof command handler
+boost::asio::awaitable<bool> AuthSocket::_HandleLogonProof()
+{
+    DEBUG_LOG("Entering _HandleLogonProof");
+    ///- Read the packet
+    sAuthLogonProof_C lp{};
+    auto size = sAuthLogonProof_C::getSize(m_promptPin);
+    if (!co_await Read(&lp, size))
+        co_return false;
+
+    ///- Session is closed unless overriden
+    _status = STATUS_CLOSED;
+
+    /// <ul><li> If the client has no valid version
+    if (!FindBuildInfo(_build))
+    {
+        // no patch found
+        ByteBuffer pkt;
+        pkt << uint8(CMD_AUTH_LOGON_CHALLENGE);
+        pkt << uint8(0x00);
+        pkt << uint8(AUTH_LOGON_FAILED_VERSION_INVALID);
+
+        BASIC_LOG("[AuthChallenge] Account %s tried to login with invalid client version %u!", _login.c_str(), _build);
+        Write((const char*)pkt.contents(), pkt.size());
+        co_return false;
+    }
+    /// </ul>
+
+    ///- Continue the SRP6 calculation based on data received from the client
+    if (!srp.CalculateSessionKey(lp.A, 32))
+    {
+        BASIC_LOG("[AuthChallenge] Session calculation failed for account %s!", _login.c_str());
+        co_return false;
+    }
+
+    srp.HashSessionKey();
+    srp.CalculateProof(_login);
+
+    ///- Check if SRP6 results match (password is correct), else send an error
+    if (!srp.Proof(lp.M1, 20))
+    {
+        if (_build > 6141 && (lp.securityFlags & SECURITY_FLAG_AUTHENTICATOR || !_token.empty()))
+        {
+            uint8 pinCount;
+            char keys[16 + 1] = {};
+            if (!co_await Read(&pinCount, sizeof(pinCount)) || pinCount > 16 || !co_await Read(keys, pinCount))
+            {
+                Write(logonProofUnknownAccountPinInvalid, sizeof(logonProofUnknownAccountPinInvalid));
+                co_return false;
+            }
+
+            auto ServerToken = generateToken(_token.c_str());
+            auto clientToken = atoi(keys);
+            if (ServerToken != clientToken)
+            {
+                BASIC_LOG("[AuthChallenge] Account %s tried to login with wrong pincode! Given %u Expected %u Pin Count: %u", _login.c_str(), clientToken, ServerToken, pinCount);
+                RegisterFailedLogin();
+                Write(logonProofUnknownAccount, sizeof(logonProofUnknownAccount));
+                co_return false;
+            }
+
+            co_return verifyVersionAndFinalizeAuthentication(lp);
+        }
+
+        // m_promptPin is server-side state set during the challenge (token present, build <= 6141): it does not
+        // depend on what the client sends in securityFlags
+        if (m_promptPin)
+        {
+            int32 serverToken = generateToken(_token.c_str());
+            if (!VerifyPinData(serverToken, lp.pinData))
+            {
+                BASIC_LOG("[AuthChallenge] Account %s tried to login with wrong pincode!", _login.c_str());
+                RegisterFailedLogin();
+                Write(logonProofUnknownAccount, sizeof(logonProofUnknownAccount));
+                co_return false;
+            }
+        }
+
+        co_return verifyVersionAndFinalizeAuthentication(lp);
+    }
+    else
+    {
+        if (_build > 6005)                                  // > 1.12.2
+        {
+            Write(logonProofUnknownAccount, sizeof(logonProofUnknownAccount));
+        }
+        else
+        {
+            // 1.x not react incorrectly at 4-byte message use 3 as real error
+            Write(logonProofUnknownAccountVanilla, sizeof(logonProofUnknownAccountVanilla));
+        }
+
+        BASIC_LOG("[AuthChallenge] account %s tried to login with wrong password!", _login.c_str());
+        RegisterFailedLogin();
+        co_return true;
+    }
 }
 
 /// Reconnect Challenge command handler
-bool AuthSocket::_HandleReconnectChallenge()
+boost::asio::awaitable<bool> AuthSocket::_HandleReconnectChallenge()
 {
     DEBUG_LOG("Entering _HandleReconnectChallenge");
-    std::shared_ptr<sAuthLogonChallengeHeader> header = std::make_shared<sAuthLogonChallengeHeader>();
+    sAuthLogonChallengeHeader header;
 
     // Read the first 4 bytes (header) to get the length of the remaining of the packet
 
-    Read((char*)header.get(), sizeof(sAuthLogonChallengeHeader), [self = shared_from_this(), header](const boost::system::error_code& error, std::size_t /*read*/)
+    if (!co_await Read(&header, sizeof(header)))
+        co_return false;
+
+    uint16* pUint16 = reinterpret_cast<uint16*>(&header);
+    EndianConvert(*pUint16);
+    uint16 remaining = header.size;
+    DEBUG_LOG("[ReconnectChallenge] got header, body is %#04x bytes", remaining);
+
+    if ((remaining < sizeof(sAuthLogonChallengeBody) - AUTH_LOGON_MAX_NAME))
+        co_return false;
+
+    if (remaining > sizeof(sAuthLogonChallengeBody))
     {
-        if (error)
-        {
-            self->Close();
-            return;
-        }
+        sLog.outError("[ReconnectChallenge] Oversized reconnect challenge body (%u bytes) from %s, closing connection.", remaining, GetRemoteAddress().c_str());
+        Close();
+        co_return false;
+    }
 
-        uint16* pUint16 = reinterpret_cast<uint16*>(header.get());
-        EndianConvert(*pUint16);
-        uint16 remaining = header->size;
-        DEBUG_LOG("[ReconnectChallenge] got header, body is %#04x bytes", remaining);
+    ///- Session is closed unless overriden
+    _status = STATUS_CLOSED;
 
-        if ((remaining < sizeof(sAuthLogonChallengeBody) - AUTH_LOGON_MAX_NAME))
-            return;
+    sAuthLogonChallengeBody body{};
+    // Read the remaining of the packet
+    if (!co_await Read(&body, remaining))
+        co_return false;
 
-        if (remaining > sizeof(sAuthLogonChallengeBody))
-        {
-            sLog.outError("[ReconnectChallenge] Oversized reconnect challenge body (%u bytes) from %s, closing connection.", remaining, self->GetRemoteAddress().c_str());
-            self->Close();
-            return;
-        }
+    if (body.userName_len > AUTH_LOGON_MAX_NAME)
+        co_return false;
 
-        ///- Session is closed unless overriden
-        self->_status = STATUS_CLOSED;
+    body.userName[body.userName_len] = '\0';
+    DEBUG_LOG("[ReconnectChallenge] got full packet, %#04x bytes", header.size);
+    DEBUG_LOG("[ReconnectChallenge] name(%d): '%s'", body.userName_len, body.userName);
 
-        std::shared_ptr<sAuthLogonChallengeBody> body = std::make_shared<sAuthLogonChallengeBody>();
-        // Read the remaining of the packet
-        self->Read((char*)body.get(), remaining, [self, header, body](const boost::system::error_code& error, std::size_t /*read*/) -> void
-        {
-            if (error)
-            {
-                self->Close();
-                return;
-            }
+    _login = (const char*)body.userName;
 
-            if (body->userName_len > AUTH_LOGON_MAX_NAME)
-                return;
+    _safelogin = _login;
+    LoginDatabase.escape_string(_safelogin);
 
-            body->userName[body->userName_len] = '\0';
-            DEBUG_LOG("[ReconnectChallenge] got full packet, %#04x bytes", header->size);
-            DEBUG_LOG("[ReconnectChallenge] name(%d): '%s'", body->userName_len, body->userName);
+    EndianConvert(body.build);
+    _build = body.build;
 
-            self->_login = (const char*)body->userName;
+    // One query for everything: same checks as a full logon challenge (ip ban, account ban, IP lock).
+    // The remote address comes from the socket, the login is escaped: no SQL injection.
+    auto queryResult = LoginDatabase.PQuery("SELECT a.locked,a.lockedIp,a.sessionkey,"
+        "(SELECT COUNT(*) FROM ip_banned WHERE (expires_at = banned_at OR expires_at > " _UNIXTIME_ ") AND ip = '%s'),"
+        "(SELECT COUNT(*) FROM account_banned WHERE account_id = a.id AND active = 1 AND (expires_at > " _UNIXTIME_ " OR expires_at = banned_at)) "
+        "FROM account a WHERE a.username = '%s'", GetRemoteAddress().c_str(), _safelogin.c_str());
 
-            self->_safelogin = self->_login;
-            LoginDatabase.escape_string(self->_safelogin);
+    // Stop if the account is not found
+    if (!queryResult)
+    {
+        sLog.outError("[ERROR] user %s tried to login and we cannot find his session key in the database.", _login.c_str());
+        Close();
+        co_return false;
+    }
 
-            EndianConvert(body->build);
-            self->_build = body->build;
+    Field* fields = queryResult->Fetch();
 
-            // One query for everything: same checks as a full logon challenge (ip ban, account ban, IP lock).
-            // The remote address comes from the socket, the login is escaped: no SQL injection.
-            auto queryResult = LoginDatabase.PQuery("SELECT a.locked,a.lockedIp,a.sessionkey,"
-                "(SELECT COUNT(*) FROM ip_banned WHERE (expires_at = banned_at OR expires_at > " _UNIXTIME_ ") AND ip = '%s'),"
-                "(SELECT COUNT(*) FROM account_banned WHERE account_id = a.id AND active = 1 AND (expires_at > " _UNIXTIME_ " OR expires_at = banned_at)) "
-                "FROM account a WHERE a.username = '%s'", self->GetRemoteAddress().c_str(), self->_safelogin.c_str());
+    // The client cannot display an error at this step (it drops the link on a non-zero result byte),
+    // so just close: the player then falls back to a full logon, which reports the reason.
+    if (fields[3].GetUInt32() || fields[4].GetUInt32())
+    {
+        BASIC_LOG("[ReconnectChallenge] Banned %s %s tries to reconnect!", fields[3].GetUInt32() ? "ip" : "account",
+            fields[3].GetUInt32() ? GetRemoteAddress().c_str() : _login.c_str());
+        Close();
+        co_return false;
+    }
 
-            // Stop if the account is not found
-            if (!queryResult)
-            {
-                sLog.outError("[ERROR] user %s tried to login and we cannot find his session key in the database.", self->_login.c_str());
-                self->Close();
-                return;
-            }
+    if (fields[0].GetUInt8() == 1 && strcmp(fields[1].GetString(), GetRemoteAddress().c_str()))
+    {
+        BASIC_LOG("[ReconnectChallenge] Account %s is locked to another ip, reconnect from %s refused!", _login.c_str(), GetRemoteAddress().c_str());
+        Close();
+        co_return false;
+    }
 
-            Field* fields = queryResult->Fetch();
+    srp.SetStrongSessionKey(fields[2].GetString());
 
-            // The client cannot display an error at this step (it drops the link on a non-zero result byte),
-            // so just close: the player then falls back to a full logon, which reports the reason.
-            if (fields[3].GetUInt32() || fields[4].GetUInt32())
-            {
-                BASIC_LOG("[ReconnectChallenge] Banned %s %s tries to reconnect!", fields[3].GetUInt32() ? "ip" : "account",
-                    fields[3].GetUInt32() ? self->GetRemoteAddress().c_str() : self->_login.c_str());
-                self->Close();
-                return;
-            }
+    ///- All good, await client's proof
+    _status = STATUS_RECON_PROOF;
 
-            if (fields[0].GetUInt8() == 1 && strcmp(fields[1].GetString(), self->GetRemoteAddress().c_str()))
-            {
-                BASIC_LOG("[ReconnectChallenge] Account %s is locked to another ip, reconnect from %s refused!", self->_login.c_str(), self->GetRemoteAddress().c_str());
-                self->Close();
-                return;
-            }
+    ///- Sending response
+    ByteBuffer pkt;
+    pkt << (uint8)CMD_AUTH_RECONNECT_CHALLENGE;
+    pkt << (uint8)0x00;
+    _reconnectProof.SetRand(16 * 8);
+    pkt.append(_reconnectProof.AsByteArray(16));        // 16 bytes random
+    pkt.append(VersionChallenge.data(), VersionChallenge.size());
+    Write((const char*)pkt.contents(), pkt.size());
 
-            self->srp.SetStrongSessionKey(fields[2].GetString());
-
-            ///- All good, await client's proof
-            self->_status = STATUS_RECON_PROOF;
-
-            ///- Sending response
-            std::shared_ptr<ByteBuffer> pkt = std::make_shared<ByteBuffer>();
-            *pkt << (uint8)CMD_AUTH_RECONNECT_CHALLENGE;
-            *pkt << (uint8)0x00;
-            self->_reconnectProof.SetRand(16 * 8);
-            pkt->append(self->_reconnectProof.AsByteArray(16));        // 16 bytes random
-            pkt->append(VersionChallenge.data(), VersionChallenge.size());
-            self->Write((const char*)pkt->contents(), pkt->size(), [self, pkt](const boost::system::error_code& /*error*/, std::size_t /*written*/) {});
-
-            self->ProcessIncomingData();
-        });
-    });
-
-    return true;
+    co_return true;
 }
 
 /// Reconnect Proof command handler
-bool AuthSocket::_HandleReconnectProof()
+boost::asio::awaitable<bool> AuthSocket::_HandleReconnectProof()
 {
     DEBUG_LOG("Entering _HandleReconnectProof");
     ///- Read the packet
-    std::shared_ptr<sAuthReconnectProof_C> lp = std::make_shared<sAuthReconnectProof_C>();
-    Read((char*)lp.get(), sizeof(sAuthReconnectProof_C), [self = shared_from_this(), lp](const boost::system::error_code& error, std::size_t /*read*/)
+    sAuthReconnectProof_C lp{};
+    if (!co_await Read(&lp, sizeof(lp)))
+        co_return false;
+
+    ///- Session is closed unless overriden
+    _status = STATUS_CLOSED;
+
+    BigNumber K = srp.GetStrongSessionKey();
+    if (_login.empty() || !_reconnectProof.GetNumBytes() || !K.GetNumBytes())
+        co_return false;
+
+    BigNumber t1;
+    t1.SetBinary(lp.R1, 16);
+
+    Sha1Hash sha;
+    sha.Initialize();
+    sha.UpdateData(_login);
+    // Fixed widths, as the client: R1 and the challenge on 16 bytes, K on 40
+    sha.UpdateData(t1.AsByteArray(16));
+    sha.UpdateData(_reconnectProof.AsByteArray(16));
+    sha.UpdateData(K.AsByteArray(40));
+    sha.Finalize();
+
+    if (!memcmp(sha.GetDigest(), lp.R2, Sha1Hash::GetLength()))
     {
-        if (error)
+        ByteBuffer pkt;
+        if (!VerifyVersion(lp.R1, sizeof(lp.R1), lp.R3, true))
         {
-            self->Close();
-            return;
+            pkt << uint8(CMD_AUTH_RECONNECT_PROOF);
+            pkt << uint8(AUTH_LOGON_FAILED_VERSION_INVALID);
+            Write((const char*)pkt.contents(), pkt.size());
+            co_return false;
         }
+        // Sending response
+        pkt << uint8(CMD_AUTH_RECONNECT_PROOF);
+        pkt << uint8(AUTH_LOGON_SUCCESS);
+        pkt << uint16(0x00);                                // 2 bytes zeros
+        Write((const char*)pkt.contents(), pkt.size());
 
-        ///- Session is closed unless overriden
-        self->_status = STATUS_CLOSED;
+        // Set _status to authed!
+        _status = STATUS_AUTHED;
 
-        BigNumber K = self->srp.GetStrongSessionKey();
-        if (self->_login.empty() || !self->_reconnectProof.GetNumBytes() || !K.GetNumBytes())
-            return;
+        co_return true;
+    }
+    sLog.outError("[ERROR] user %s tried to login, but session invalid.", _login.c_str());
+    Close();
 
-        BigNumber t1;
-        t1.SetBinary(lp->R1, 16);
-
-        Sha1Hash sha;
-        sha.Initialize();
-        sha.UpdateData(self->_login);
-        // Fixed widths, as the client: R1 and the challenge on 16 bytes, K on 40
-        sha.UpdateData(t1.AsByteArray(16));
-        sha.UpdateData(self->_reconnectProof.AsByteArray(16));
-        sha.UpdateData(K.AsByteArray(40));
-        sha.Finalize();
-
-        if (!memcmp(sha.GetDigest(), lp->R2, Sha1Hash::GetLength()))
-        {
-            std::shared_ptr<ByteBuffer> pkt = std::make_shared<ByteBuffer>();
-            if (!self->VerifyVersion(lp->R1, sizeof(lp->R1), lp->R3, true))
-            {
-                *pkt << uint8(CMD_AUTH_RECONNECT_PROOF);
-                *pkt << uint8(AUTH_LOGON_FAILED_VERSION_INVALID);
-                self->Write((const char*)pkt->contents(), pkt->size(), [self, pkt](const boost::system::error_code& /*error*/, std::size_t /*written*/) {});
-                return;
-            }
-            // Sending response
-            *pkt << uint8(CMD_AUTH_RECONNECT_PROOF);
-            *pkt << uint8(AUTH_LOGON_SUCCESS);
-            *pkt << uint16(0x00);                                // 2 bytes zeros
-            self->Write((const char*)pkt->contents(), pkt->size(), [self, pkt](const boost::system::error_code& /*error*/, std::size_t /*written*/) {});
-
-            // Set _status to authed!
-            self->_status = STATUS_AUTHED;
-
-            self->ProcessIncomingData();
-
-            return;
-        }
-        sLog.outError("[ERROR] user %s tried to login, but session invalid.", self->_login.c_str());
-        self->Close();
-    });
-
-    return false;
+    co_return false;
 }
 
 /// %Realm List command handler
-bool AuthSocket::_HandleRealmList()
+boost::asio::awaitable<bool> AuthSocket::_HandleRealmList()
 {
     DEBUG_LOG("Entering _HandleRealmList");
-    ReadSkip(4, [self = shared_from_this()](const boost::system::error_code& error, std::size_t /*read*/) -> void
+    uint32 unused;
+    if (!co_await Read(&unused, sizeof(unused)))
+        co_return false;
+
+    // Get the user id (else close the connection)
+    // No SQL injection (escaped user name)
+
+    auto queryResult = LoginDatabase.PQuery("SELECT id, gmlevel FROM account WHERE username = '%s'", _safelogin.c_str());
+    if (!queryResult)
     {
-        if (error)
-        {
-            self->Close();
-            return;
-        }
+        sLog.outError("[ERROR] user %s tried to login and we cannot find him in the database.", _login.c_str());
+        Close();
+        co_return false;
+    }
 
-        // Get the user id (else close the connection)
-        // No SQL injection (escaped user name)
+    uint32 id = (*queryResult)[0].GetUInt32();
+    uint8 accountSecurityLevel = (*queryResult)[1].GetUInt8();
 
-        auto queryResult = LoginDatabase.PQuery("SELECT id, gmlevel FROM account WHERE username = '%s'", self->_safelogin.c_str());
-        if (!queryResult)
-        {
-            sLog.outError("[ERROR] user %s tried to login and we cannot find him in the database.", self->_login.c_str());
-            self->Close();
-            return;
-        }
+    ///- Update realm list if need
+    sRealmList.UpdateIfNeed();
 
-        uint32 id = (*queryResult)[0].GetUInt32();
-        uint8 accountSecurityLevel = (*queryResult)[1].GetUInt8();
+    ///- Circle through realms in the RealmList and construct the return packet (including # of user characters in each realm)
+    ByteBuffer pkt;
+    LoadRealmlist(pkt, id, accountSecurityLevel);
 
-        ///- Update realm list if need
-        sRealmList.UpdateIfNeed();
+    ByteBuffer hdr;
+    hdr << (uint8)CMD_REALM_LIST;
+    hdr << (uint16)pkt.size();
+    hdr.append(pkt);
 
-        ///- Circle through realms in the RealmList and construct the return packet (including # of user characters in each realm)
-        ByteBuffer pkt;
-        self->LoadRealmlist(pkt, id, accountSecurityLevel);
-
-        std::shared_ptr<ByteBuffer> hdr = std::make_shared<ByteBuffer>();
-        *hdr << (uint8)CMD_REALM_LIST;
-        *hdr << (uint16)pkt.size();
-        hdr->append(pkt);
-
-        self->Write((const char*)hdr->contents(), hdr->size(), [self, hdr](const boost::system::error_code& /*error*/, std::size_t /*written*/) {});
-        self->ProcessIncomingData();
-    });
-
-    return true;
+    Write((const char*)hdr.contents(), hdr.size());
+    co_return true;
 }
 
 void AuthSocket::LoadRealmlist(ByteBuffer& pkt, uint32 acctid, uint8 securityLevel)
@@ -1040,33 +950,28 @@ uint8 AuthSocket::getEligibleRealmCount(uint8 accountSecurityLevel)
 }
 
 /// Resume patch transfer
-bool AuthSocket::_HandleXferResume()
+boost::asio::awaitable<bool> AuthSocket::_HandleXferResume()
 {
     DEBUG_LOG("Entering _HandleXferResume");
 
-    ReadSkip(8, [self = shared_from_this()](const boost::system::error_code& error, std::size_t /*read*/) { if (!error) self->ProcessIncomingData(); });
-
-    return true;
+    uint64 unused;
+    co_return co_await Read(&unused, sizeof(unused));
 }
 
 /// Cancel patch transfer
-bool AuthSocket::_HandleXferCancel()
+boost::asio::awaitable<bool> AuthSocket::_HandleXferCancel()
 {
     DEBUG_LOG("Entering _HandleXferCancel");
 
-    Close();
-
-    return true;
+    co_return false;
 }
 
 /// Accept patch transfer
-bool AuthSocket::_HandleXferAccept()
+boost::asio::awaitable<bool> AuthSocket::_HandleXferAccept()
 {
     DEBUG_LOG("Entering _HandleXferAccept");
 
-    ProcessIncomingData();
-
-    return true;
+    co_return true;
 }
 
 // Verify PIN entry data
@@ -1247,13 +1152,13 @@ void AuthSocket::BuildLogonChallengeSuccess(ByteBuffer& pkt, const char* v_hex, 
     _status = STATUS_LOGON_PROOF;
 }
 
-void AuthSocket::verifyVersionAndFinalizeAuthentication(std::shared_ptr<sAuthLogonProof_C> lp)
+bool AuthSocket::verifyVersionAndFinalizeAuthentication(sAuthLogonProof_C const& lp)
 {
-    if (!VerifyVersion(lp->A, sizeof(lp->A), lp->crc_hash, false))
+    if (!VerifyVersion(lp.A, sizeof(lp.A), lp.crc_hash, false))
     {
         BASIC_LOG("[AuthChallenge] Account %s tried to login with modified client!", _login.c_str());
-        Write(logonProofVersionInvalid, sizeof(logonProofVersionInvalid), [self = shared_from_this()](const boost::system::error_code& /*error*/, std::size_t /*written*/) {});
-        return;
+        Write(logonProofVersionInvalid, sizeof(logonProofVersionInvalid));
+        return false;
     }
 
     BASIC_LOG("User '%s' successfully authenticated", _login.c_str());
@@ -1282,7 +1187,7 @@ void AuthSocket::verifyVersionAndFinalizeAuthentication(std::shared_ptr<sAuthLog
     ///- Set _status to authed!
     _status = STATUS_AUTHED;
 
-    ProcessIncomingData();
+    return true;
 }
 
 // Counts a wrong password, PIN or authenticator code towards WrongPass.MaxCount, and bans the account or the IP

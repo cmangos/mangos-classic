@@ -31,7 +31,8 @@
 #include "revision.h"
 #include "revision_sql.h"
 #include "Util/Util.h"
-#include "Network/AsyncListener.hpp"
+
+#include <cm/net/Server.h>
 
 #include <openssl/opensslv.h>
 #include <openssl/crypto.h>
@@ -211,12 +212,19 @@ int main(int argc, char* argv[])
     sLog.outString("<Ctrl-C> to stop.");
 
     // Reserve the listening port first, so that an instance which cannot open it stops before touching the PID file and the database
-    auto const listener = MaNGOS::AsyncListener<AuthSocket>::Create(context,
-            sConfig.GetStringDefault("BindIP", "0.0.0.0"),
-            sConfig.GetIntDefault("RealmServerPort", DEFAULT_REALMSERVER_PORT)
-    );
-    if (!listener)
+    // Nobody is accepted before the network threads run
+    cm::net::ServerOptions options;
+    options.max_connections = cm::net::allow_many_connections() / 4 * 3; // the others: database, logs
+    options.problem = [](std::string_view text) { sLog.outError("Network: %s", std::string(text).c_str()); };
+
+    cm::net::Server listener(context.get_executor(), [](std::shared_ptr<cm::net::Connection> connection) -> boost::asio::awaitable<void>
     {
+        AuthSocket socket(std::move(connection));
+        co_await socket.Run();
+    }, options);
+    if (auto const place = listener.listen(sConfig.GetStringDefault("BindIP", "0.0.0.0"), sConfig.GetIntDefault("RealmServerPort", DEFAULT_REALMSERVER_PORT)); !place)
+    {
+        sLog.outError("Realm server: %s", place.error().c_str());
         Log::WaitBeforeContinueIfNeed();
         return 1;
     }
@@ -260,7 +268,6 @@ int main(int argc, char* argv[])
     LoginDatabase.CommitTransaction();
 
     uint32 networkThreadCount = sConfig.GetIntDefault("ListenerThreads", 1);
-    listener->Start();
 
     std::vector<std::thread> threads;
     for (uint32 i = 0; i < networkThreadCount; ++i)
