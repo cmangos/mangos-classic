@@ -96,11 +96,6 @@ if(BUILD_METRICS)
     )
 endif()
 
-set(SRC_GRP_NETWORK
-    Network/AsyncSocket.hpp
-    Network/AsyncListener.hpp
-)
-
 set(SRC_GRP_PLATFORM
     Platform/CompilerDefs.h
     Platform/Define.h
@@ -145,7 +140,6 @@ set(LIBRARY_SRCS
     ${SRC_GRP_LOG}
     ${SRC_GRP_METRIC}
     ${SRC_GRP_MT}
-    ${SRC_GRP_NETWORK}
     ${SRC_GRP_PLATFORM}
     ${SRC_GRP_UTIL}
     Common.cpp
@@ -190,11 +184,6 @@ if(BUILD_METRICS)
         ${SRC_GRP_METRIC}
     )
 endif()
-
-source_group("Network"
-  FILES
-    ${SRC_GRP_NETWORK}
-)
 
 source_group("Platform"
   FILES
