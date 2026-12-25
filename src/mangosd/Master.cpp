@@ -40,8 +40,6 @@
 #include "Config/Config.h"
 #include "Database/DatabaseEnv.h"
 #include "Policies/Singleton.h"
-#include "Network/AsyncListener.hpp"
-#include "Network/AsyncSocket.hpp"
 
 #include <cm/net/Server.h>
 
@@ -125,12 +123,22 @@ int Master::Run()
         return 1;
     }
 
-    std::unique_ptr<MaNGOS::AsyncListener<RASocket>> raListener;
+    std::unique_ptr<cm::net::Server> raListener;
     if (sConfig.GetBoolDefault("Ra.Enable", false))
     {
-        raListener = MaNGOS::AsyncListener<RASocket>::Create(m_raContext, sConfig.GetStringDefault("Ra.IP", "0.0.0.0"), sConfig.GetIntDefault("Ra.Port", 3443));
-        if (!raListener)
+        cm::net::ServerOptions raOptions;
+        raOptions.max_connections = 100;
+        raOptions.linger = std::chrono::milliseconds(500);
+        raOptions.problem = [](std::string_view text) { sLog.outError("Remote access: %s", std::string(text).c_str()); };
+
+        raListener = std::make_unique<cm::net::Server>(m_raContext.get_executor(), [](std::shared_ptr<cm::net::Connection> connection) -> boost::asio::awaitable<void>
         {
+            auto const socket = std::make_shared<RASocket>(std::move(connection));
+            co_await socket->Run();
+        }, raOptions);
+        if (auto const place = raListener->listen(sConfig.GetStringDefault("Ra.IP", "0.0.0.0"), sConfig.GetIntDefault("Ra.Port", 3443)); !place)
+        {
+            sLog.outError("Remote access: %s", place.error().c_str());
             Log::WaitBeforeContinueIfNeed();
             return 1;
         }
@@ -284,7 +292,6 @@ int Master::Run()
         std::thread m_raThread;
         if (raListener)
         {
-            raListener->Start();
             m_raThread = std::thread([this]() { m_raContext.run(); });
         }
 

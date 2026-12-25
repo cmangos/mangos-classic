@@ -37,8 +37,8 @@
 #include <string>
 
 /// RASocket constructor
-RASocket::RASocket(boost::asio::io_context& context) :
-    MaNGOS::AsyncSocket<RASocket>(context), m_secure(sConfig.GetBoolDefault("RA.Secure", true)),
+RASocket::RASocket(std::shared_ptr<cm::net::Connection> connection) :
+    m_connection(std::move(connection)), m_secure(sConfig.GetBoolDefault("RA.Secure", true)),
     m_authLevel(AuthLevel::None), m_accountLevel(AccountTypes::SEC_PLAYER), m_accountId(0)
 {
     if (sConfig.IsSet("RA.Stricted"))
@@ -56,56 +56,33 @@ RASocket::~RASocket()
     sLog.outRALog("Connection was closed.");
 }
 
-/// Accept an incoming connection
-bool RASocket::OnOpen()
+boost::asio::awaitable<void> RASocket::Run()
 {
-    sLog.outRALog("Incoming connection from %s.", GetRemoteAddress().c_str());
+    sLog.outRALog("Incoming connection from %s.", m_connection->address().c_str());
 
     ///- print Motd
     Send(sWorld.GetMotd());
     Send("\r\n");
     Send(sObjectMgr.GetMangosStringForDbcLocale(LANG_RA_USER));
 
-    return true;
-}
-
-/// Read data from the network
-bool RASocket::ProcessIncomingData()
-{
-    DEBUG_LOG("RASocket::ProcessIncomingData");
-
-    std::shared_ptr<std::string> buffer = std::make_shared<std::string>();
-    auto self = shared_from_this();
-    ReadUntil(*buffer.get(), '\n', [self, buffer](const boost::system::error_code& error, std::size_t /*read*/)
+    while (true)
     {
-        if (error)
-        {
-            self->Close();
-            return;
-        }
+        // who does not log in does not keep a place
+        if (m_authLevel == AuthLevel::Authenticated)
+            m_connection->expires_never();
+        else
+            m_connection->expires_after(std::chrono::seconds(60));
 
-        static const std::string NEWLINE = "\n\r";
+        auto const line = co_await m_connection->read_line();
+        if (!line)
+            break;
 
-        auto pos = 0;
+        m_input = *line;
+        m_input.erase(std::remove(m_input.begin(), m_input.end(), '\r'), m_input.end());
 
-        while (pos != std::string::npos)
-        {
-            auto newLine = buffer->find_first_of(NEWLINE, pos);
-
-            self->m_input += buffer->substr(pos, newLine - pos);
-
-            pos = buffer->find_first_not_of(NEWLINE, newLine);
-
-            if (newLine == std::string::npos)
-                break;
-
-            if (!self->HandleInput())
-                return;
-        }
-
-        self->ProcessIncomingData();
-    });
-    return true;
+        if (!HandleInput())
+            break;
+    }
 }
 
 bool RASocket::HandleInput()
@@ -194,8 +171,8 @@ bool RASocket::HandleInput()
                     return false;
 
                 sWorld.QueueCliCommand(new CliCommandHolder(m_accountId, m_accountLevel, m_input.c_str(),
-                [this](const char* buffer) { this->Send(buffer); },
-                [this](bool) { this->Send("mangos>"); }));
+                [self = shared_from_this()](const char* buffer) { self->Send(buffer); },
+                [self = shared_from_this()](bool) { self->Send("mangos>"); }));
             }
             else
                 Send("mangos>");
@@ -215,7 +192,5 @@ bool RASocket::HandleInput()
 
 void RASocket::Send(const std::string& message)
 {
-    std::shared_ptr<std::string> textMessage = std::make_shared<std::string>(message);
-    auto self(shared_from_this());
-    Write(textMessage->c_str(), textMessage->length(), [self, textMessage](const boost::system::error_code& /*error*/, std::size_t /*written*/) {});
+    m_connection->send({ reinterpret_cast<uint8 const*>(message.data()), message.size() });
 }
