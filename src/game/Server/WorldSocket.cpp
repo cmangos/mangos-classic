@@ -44,32 +44,27 @@
 #include <memory>
 
 #include <boost/asio.hpp>
+#include <cm/net/Address.h>
 #include <utility>
 #include <vector>
 
-#if defined( __GNUC__ )
-#pragma pack(1)
-#else
-#pragma pack(push,1)
-#endif
-struct ServerPktHeader
+namespace
 {
-    uint16 size;
-    uint16 cmd;
+    // size (big endian) and opcode (little endian); the size counts what follows it
+    constexpr std::size_t CLIENT_HEADER_SIZE = 2 + 4;
+    constexpr std::size_t SERVER_HEADER_SIZE = 2 + 2;
+    constexpr uint32 MAX_CLIENT_PACKET_SIZE = 0x2800;
 
-    const char* data() const {
-        return reinterpret_cast<const char*>(this);
-}
+    // a client has this long to send CMSG_AUTH_SESSION
+    constexpr std::chrono::seconds AUTH_TIMEOUT(30);
 
-    std::size_t headerSize() const {
-        return sizeof(ServerPktHeader);
+    void AddToHistory(std::deque<uint32>& history, uint32 opcode)
+    {
+        history.push_front(opcode);
+        if (history.size() > 50)
+            history.resize(30);
     }
-};
-#if defined( __GNUC__ )
-#pragma pack()
-#else
-#pragma pack(pop)
-#endif
+}
 
 std::vector<uint32> WorldSocket::m_packetCooldowns(NUM_MSG_TYPES, 0);
 
@@ -107,19 +102,32 @@ void WorldSocket::LoadPacketCooldowns()
 
 std::deque<uint32> WorldSocket::GetOutOpcodeHistory()
 {
-    std::lock_guard<std::mutex> guard(m_worldSocketMutex);
+    std::lock_guard<std::mutex> guard(m_historyMutex);
     return m_opcodeHistoryOut;
 }
 
 std::deque<uint32> WorldSocket::GetIncOpcodeHistory()
 {
-    std::lock_guard<std::mutex> guard(m_worldSocketMutex);
+    std::lock_guard<std::mutex> guard(m_historyMutex);
     return m_opcodeHistoryInc;
 }
 
-WorldSocket::WorldSocket(boost::asio::io_context& context) : AsyncSocket(context), m_lastPingTime(std::chrono::system_clock::time_point::min()), m_overSpeedPings(0),
-    m_session(nullptr), m_seed(urand()), m_loggingPackets(false)
+WorldSocket::WorldSocket(std::shared_ptr<cm::net::Connection> connection) : m_connection(std::move(connection)),
+    m_remoteEndpoint(m_connection->address() + ":" + std::to_string(m_connection->port())), m_closed(false),
+    m_lastPingTime(std::chrono::system_clock::time_point::min()), m_overSpeedPings(0), m_session(nullptr), m_seed(urand()), m_loggingPackets(false)
 {
+}
+
+void WorldSocket::Close()
+{
+    m_closed = true;
+    m_connection->close_after_sending();
+}
+
+void WorldSocket::FinalizeSession()
+{
+    std::lock_guard<std::mutex> guard(m_sessionMutex);
+    m_session = nullptr;
 }
 
 void WorldSocket::SendPacket(const WorldPacket& pct)
@@ -128,193 +136,159 @@ void WorldSocket::SendPacket(const WorldPacket& pct)
         return;
 
     if (sPacketLog->CanLogPacket() && IsLoggingPackets())
-        sPacketLog->LogPacket(pct, SERVER_TO_CLIENT, GetRemoteIpAddress(), GetRemotePort());
+        sPacketLog->LogPacket(pct, SERVER_TO_CLIENT, cm::net::parse_address(GetRemoteAddress()).value_or(boost::asio::ip::address()), m_connection->port());
 
     // Dump outgoing packet.
     sLog.outWorldPacketDump(GetRemoteEndpoint().c_str(), pct.GetOpcode(), pct.GetOpcodeName(), pct, false);
 
-    // encrypt thread unsafe due to being executed from map contexts frequently - TODO: move to post service context in future
-    std::lock_guard<std::mutex> guard(m_worldSocketMutex);
-
-    ServerPktHeader header;
-
-    header.cmd = pct.GetOpcode();
-    EndianConvert(header.cmd);
-
-    header.size = static_cast<uint16>(pct.size() + 2);
-    EndianConvertReverse(header.size);
-
-    m_crypt.EncryptSend(reinterpret_cast<uint8*>(&header), sizeof(header));
-
-    uint32 opcode = pct.GetOpcode();
-
-    m_opcodeHistoryOut.push_front(uint32(opcode));
-    if (m_opcodeHistoryOut.size() > 50)
-        m_opcodeHistoryOut.resize(30);
-
-    if (pct.size() > 0)
     {
-        // allocate array for full message
-        std::shared_ptr<std::vector<char>> fullMessage = std::make_shared<std::vector<char>>(header.headerSize() + pct.size());
-        std::memcpy(fullMessage->data(), header.data(), header.headerSize()); // copy header
-        std::memcpy((fullMessage->data() + header.headerSize()), reinterpret_cast<const char*>(pct.contents()), pct.size()); // copy packet
-        auto self(shared_from_this());
-        Write(fullMessage->data(), fullMessage->size(), [self, fullMessage](const boost::system::error_code& /*error*/, std::size_t /*written*/) {});
+        std::lock_guard<std::mutex> guard(m_historyMutex);
+        AddToHistory(m_opcodeHistoryOut, pct.GetOpcode());
     }
-    else
+
+    // Written in place, one packet at a time whatever the threads: the headers are encrypted in the order in which they leave
+    m_connection->send(SERVER_HEADER_SIZE + pct.size(), [&](std::span<uint8> out)
     {
-        std::shared_ptr<ServerPktHeader> sharedHeader = std::make_shared<ServerPktHeader>(header);
-        auto self(shared_from_this());
-        Write(sharedHeader->data(), sharedHeader->headerSize(), [self, sharedHeader](const boost::system::error_code& /*error*/, std::size_t /*written*/) {});
-    }
+        std::size_t const size = pct.size() + 2;
+        out[0] = uint8(size >> 8);
+        out[1] = uint8(size);
+        out[2] = uint8(pct.GetOpcode());
+        out[3] = uint8(pct.GetOpcode() >> 8);
+        m_crypt.EncryptSend(out.data(), SERVER_HEADER_SIZE);
+
+        if (!pct.empty())
+            std::memcpy(out.data() + SERVER_HEADER_SIZE, pct.contents(), pct.size());
+    });
 }
 
-bool WorldSocket::OnOpen()
+boost::asio::awaitable<void> WorldSocket::Run()
 {
-    if (sConfig.GetBoolDefault("Network.TcpNodelay", true))
+    if (!sConfig.GetBoolDefault("Network.TcpNodelay", true))
     {
         boost::system::error_code ec;
-        GetAsioSocket().set_option(boost::asio::ip::tcp::no_delay(true), ec);
+        m_connection->socket().set_option(boost::asio::ip::tcp::no_delay(false), ec);
     }
 
     // Send startup packet.
     WorldPacket packet(SMSG_AUTH_CHALLENGE, 4);
     packet << m_seed;
-
     SendPacket(packet);
 
-    return true;
+    m_connection->expires_after(AUTH_TIMEOUT);
+
+    while (true)
+    {
+        auto const header = co_await m_connection->read(CLIENT_HEADER_SIZE);
+        if (!header)
+        {
+            DETAIL_LOG("WorldSocket: %s: %s", GetRemoteEndpoint().c_str(), std::string(cm::net::to_string(header.error())).c_str());
+            break;
+        }
+
+        // only the network reads, one packet after the other
+        uint8 clear[CLIENT_HEADER_SIZE];
+        std::copy(header->begin(), header->end(), clear);
+        m_crypt.DecryptRecv(clear, CLIENT_HEADER_SIZE);
+
+        uint32 const size = (uint32(clear[0]) << 8) | clear[1];
+        uint32 const cmd = uint32(clear[2]) | (uint32(clear[3]) << 8) | (uint32(clear[4]) << 16) | (uint32(clear[5]) << 24);
+
+        if (size < 4 || size > MAX_CLIENT_PACKET_SIZE || cmd >= NUM_MSG_TYPES)
+        {
+            sLog.outError("WorldSocket::Run: client %s sent malformed packet size = %u , cmd = %u", GetRemoteEndpoint().c_str(), size, cmd);
+            break;
+        }
+
+        auto const body = co_await m_connection->read(size - 4);
+        if (!body)
+            break;
+
+        std::unique_ptr<WorldPacket> pct = std::make_unique<WorldPacket>(static_cast<Opcodes>(cmd), body->size());
+        if (!body->empty())
+            pct->append(body->data(), body->size());
+
+        if (!ProcessPacket(std::move(pct)))
+            break;
+    }
+
+    m_closed = true;
 }
 
-bool WorldSocket::ProcessIncomingData()
+bool WorldSocket::ProcessPacket(std::unique_ptr<WorldPacket> pct)
 {
-    std::shared_ptr<ClientPktHeader> header = std::make_shared<ClientPktHeader>();
+    Opcodes const opcode = pct->GetOpcode();
 
-    auto self(shared_from_this());
-    Read((char*)header.get(), sizeof(ClientPktHeader), [self, header](const boost::system::error_code& error, std::size_t /*read*/) -> void
+    if (sPacketLog->CanLogPacket() && IsLoggingPackets())
+        sPacketLog->LogPacket(*pct, CLIENT_TO_SERVER, cm::net::parse_address(GetRemoteAddress()).value_or(boost::asio::ip::address()), m_connection->port());
+
+    sLog.outWorldPacketDump(GetRemoteEndpoint().c_str(), pct->GetOpcode(), pct->GetOpcodeName(), *pct, true);
+
+    if (m_packetCooldowns[opcode])
     {
-        if (error)
+        auto now = std::chrono::time_point_cast<std::chrono::milliseconds>(Clock::now());
+        if (now < m_lastPacket[opcode])                     // packet on cooldown
+            return true;
+
+        // start cooldown and allow execution
+        m_lastPacket[opcode] = now + std::chrono::milliseconds(m_packetCooldowns[opcode]);
+    }
+
+    try
+    {
+        switch (opcode)
         {
-            self->Close();
-            return;
+            case CMSG_AUTH_SESSION:
+                if (m_session)
+                {
+                    sLog.outError("WorldSocket::ProcessPacket: Player send CMSG_AUTH_SESSION again");
+                    return false;
+                }
+
+                if (!HandleAuthSession(*pct))
+                    return false;
+
+                m_connection->expires_never();
+                return true;
+            case CMSG_PING:
+                return HandlePing(*pct);
+            default:
+                break;
         }
 
-        // thread safe due to always being called from service context
-        self->m_crypt.DecryptRecv((uint8*)header.get(), sizeof(ClientPktHeader));
-
-        EndianConvertReverse(header->size);
-        EndianConvert(header->cmd);
-
-        if ((header->size < 4) || (header->size > 0x2800) || (header->cmd >= NUM_MSG_TYPES))
         {
-            sLog.outError("WorldSocket::ProcessIncomingData: client sent malformed packet size = %u , cmd = %u", header->size, header->cmd);
-            return;
+            std::lock_guard<std::mutex> guard(m_historyMutex);
+            AddToHistory(m_opcodeHistoryInc, pct->GetOpcode());
         }
 
-        const Opcodes opcode = static_cast<Opcodes>(header->cmd);
-
-        size_t packetSize = header->size - 4;
-        std::shared_ptr<std::vector<uint8>> packetBuffer = std::make_shared<std::vector<uint8>>(packetSize);
-
-        self->Read(reinterpret_cast<char*>(packetBuffer->data()), packetBuffer->size(), [self, packetBuffer, opcode = opcode](const boost::system::error_code& error, std::size_t /*read*/) -> void
+        std::lock_guard<std::mutex> guard(m_sessionMutex);
+        if (!m_session)
         {
-            if (error)
-            {
-                self->Close();
-                return;
-            }
+            sLog.outError("WorldSocket::ProcessPacket: Client not authed opcode = %u", uint32(opcode));
+            return false;
+        }
 
-            std::unique_ptr<WorldPacket> pct = std::make_unique<WorldPacket>(opcode, packetBuffer->size());
-            pct->append(*packetBuffer.get());
-            if (sPacketLog->CanLogPacket() && self->IsLoggingPackets())
-                sPacketLog->LogPacket(*pct, CLIENT_TO_SERVER, self->GetRemoteIpAddress(), self->GetRemotePort());
+        m_session->QueuePacket(std::move(pct));
+    }
+    catch (ByteBufferException&)
+    {
+        std::lock_guard<std::mutex> guard(m_sessionMutex);
+        int32 const accountId = m_session ? int32(m_session->GetAccountId()) : -1;
 
-            sLog.outWorldPacketDump(self->GetRemoteEndpoint().c_str(), pct->GetOpcode(), pct->GetOpcodeName(), *pct, true);
+        sLog.outError("WorldSocket::ProcessPacket ByteBufferException occured while parsing an instant handled packet (opcode: %u) from client %s, accountid=%i.",
+                      opcode, GetRemoteAddress().c_str(), accountId);
 
-            if (WorldSocket::m_packetCooldowns.size() <= size_t(opcode))
-            {
-                sLog.outError("WorldSocket::ProcessIncomingData: Received opcode beyond range of opcodes: %u", opcode);
-                self->Close();
-                return;
-            }
+        if (pct && sLog.HasLogLevelOrHigher(LOG_LVL_DEBUG))
+        {
+            DEBUG_LOG("Dumping error-causing packet:");
+            pct->hexlike();
+        }
 
-            if (WorldSocket::m_packetCooldowns[opcode])
-            {
-                auto now = std::chrono::time_point_cast<std::chrono::milliseconds>(Clock::now());
-                if (now < self->m_lastPacket[opcode]) // packet on cooldown
-                {
-                    self->ProcessIncomingData();
-                    return;
-                }
-                else // start cooldown and allow execution
-                    self->m_lastPacket[opcode] = now + std::chrono::milliseconds(WorldSocket::m_packetCooldowns[opcode]);
-            }
-
-            try
-            {
-                switch (opcode)
-                {
-                    case CMSG_AUTH_SESSION:
-                        if (self->m_session)
-                        {
-                            sLog.outError("WorldSocket::ProcessIncomingData: Player send CMSG_AUTH_SESSION again");
-                            self->Close();
-                            return;
-                        }
-
-                        if (!self->HandleAuthSession(*pct))
-                        {
-                            self->Close();
-                            return;
-                        }
-                        break;
-                    case CMSG_PING:
-                        if (!self->HandlePing(*pct))
-                        {
-                            self->Close();
-                            return;
-                        }
-                        break;
-                    default:
-                    {
-                        self->m_opcodeHistoryInc.push_front(uint32(pct->GetOpcode()));
-                        if (self->m_opcodeHistoryInc.size() > 50)
-                            self->m_opcodeHistoryInc.resize(30);
-
-                        if (!self->m_session)
-                        {
-                            sLog.outError("WorldSocket::ProcessIncomingData: Client not authed opcode = %u", uint32(opcode));
-                            self->Close();
-                            return;
-                        }
-
-                        self->m_session->QueuePacket(std::move(pct));
-                        break;
-                    }
-                }
-            }
-            catch (ByteBufferException&)
-            {
-                sLog.outError("WorldSocket::ProcessIncomingData ByteBufferException occured while parsing an instant handled packet (opcode: %u) from client %s, accountid=%i.",
-                    opcode, self->GetRemoteAddress().c_str(), self->m_session ? self->m_session->GetAccountId() : -1);
-
-                if (sLog.HasLogLevelOrHigher(LOG_LVL_DEBUG))
-                {
-                    DEBUG_LOG("Dumping error-causing packet:");
-                    pct->hexlike();
-                }
-
-                if (sWorld.getConfig(CONFIG_BOOL_KICK_PLAYER_ON_BAD_PACKET))
-                {
-                    DETAIL_LOG("Disconnecting session [account id %i / address %s] for badly formatted packet.",
-                        self->m_session ? self->m_session->GetAccountId() : -1, self->GetRemoteAddress().c_str());
-                    self->Close();
-                    return;
-                }
-            }
-            self->ProcessIncomingData();
-        });
-    });
+        if (sWorld.getConfig(CONFIG_BOOL_KICK_PLAYER_ON_BAD_PACKET))
+        {
+            DETAIL_LOG("Disconnecting session [account id %i / address %s] for badly formatted packet.", accountId, GetRemoteAddress().c_str());
+            return false;
+        }
+    }
 
     return true;
 }
@@ -647,6 +621,7 @@ bool WorldSocket::HandlePing(WorldPacket& recvPacket)
 
     // critical section
     {
+        std::lock_guard<std::mutex> guard(m_sessionMutex);
         if (m_session)
         {
             m_session->SetLatency(latency);

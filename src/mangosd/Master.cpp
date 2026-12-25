@@ -43,6 +43,8 @@
 #include "Network/AsyncListener.hpp"
 #include "Network/AsyncSocket.hpp"
 
+#include <cm/net/Server.h>
+
 #include <boost/thread.hpp>
 
 #include <memory>
@@ -102,10 +104,23 @@ class FreezeDetectorRunnable : public MaNGOS::Runnable
 int Master::Run()
 {
     ///- Reserve the listening ports first, so that an instance which cannot open them stops before touching the PID file and the databases
-    std::unique_ptr<MaNGOS::AsyncListener<WorldSocket>> listener = MaNGOS::AsyncListener<WorldSocket>::Create(m_context,
-            sConfig.GetStringDefault("BindIP", "0.0.0.0"), sConfig.GetIntDefault("WorldServerPort", DEFAULT_WORLDSERVER_PORT));
-    if (!listener)
+    cm::net::ServerOptions options;
+    options.connection.max_message = 16 * 1024;             // the client sends 10 KB at most
+    options.connection.max_waiting = 8 * 1024 * 1024;       // for a client that is slow to take the world around it
+    options.linger = std::chrono::milliseconds(500);        // a kicked client sees it soon, after the last packet
+    options.max_connections = cm::net::allow_many_connections() / 4 * 3; // the others: databases, maps, logs
+    options.problem = [](std::string_view text) { sLog.outError("Network: %s", std::string(text).c_str()); };
+
+    // Nobody is accepted before the network threads run, once the world is loaded
+    std::unique_ptr<cm::net::Server> listener = std::make_unique<cm::net::Server>(m_context.get_executor(),
+        [](std::shared_ptr<cm::net::Connection> connection) -> boost::asio::awaitable<void>
+        {
+            auto const socket = std::make_shared<WorldSocket>(std::move(connection));
+            co_await socket->Run();
+        }, options);
+    if (auto const place = listener->listen(sConfig.GetStringDefault("BindIP", "0.0.0.0"), sConfig.GetIntDefault("WorldServerPort", DEFAULT_WORLDSERVER_PORT)); !place)
     {
+        sLog.outError("World server: %s", place.error().c_str());
         Log::WaitBeforeContinueIfNeed();
         return 1;
     }
@@ -261,7 +276,6 @@ int Master::Run()
             networkThreadCount = 1;
         }
         WorldSocket::LoadPacketCooldowns();
-        listener->Start();
 
         std::vector<std::thread> threads;
         for (int32 i = 0; i < networkThreadCount; ++i)
