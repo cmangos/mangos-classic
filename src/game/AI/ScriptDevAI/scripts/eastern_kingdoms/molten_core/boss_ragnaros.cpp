@@ -112,7 +112,7 @@ struct boss_ragnarosAI : public CombatAI
         m_bHasYelledMagmaBurst = false;
         m_bHasSubmergedOnce = false;
 
-        m_creature->SetImmobilizedState(true);
+        SetAIImmobilizedState(true);
 
         m_creature->HandleEmote(EMOTE_STATE_STAND);
         m_creature->RemoveAurasDueToSpell(SPELL_RAGNA_SUBMERGE);
