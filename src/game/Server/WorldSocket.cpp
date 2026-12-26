@@ -503,8 +503,6 @@ bool WorldSocket::HandleAuthSession(WorldPacket& recvPacket)
     m_sessionKey = K;             // kept for GetSessionKey()
     m_crypt.Init(&K);
 
-    m_session = sWorld.FindSession(id);
-
     ClientPlatformType clientPlatform;
     if (platform == "x86")
         clientPlatform = CLIENT_PLATFORM_X86;
@@ -515,6 +513,10 @@ bool WorldSocket::HandleAuthSession(WorldPacket& recvPacket)
         sLog.outError("WorldSocket::HandleAuthSession: Unrecognized platform '%s' for account '%s' from %s", platform.c_str(), account.c_str(), address.c_str());
         return false;
     }
+
+    // the world thread deletes sessions: keep this one until its reconnect message is queued
+    std::unique_lock<std::mutex> sessionsGuard(sWorld.GetSessionsLock());
+    m_session = sWorld.FindSession(id);
 
     if (m_session)
     {
@@ -568,6 +570,8 @@ bool WorldSocket::HandleAuthSession(WorldPacket& recvPacket)
     }
     else
     {
+        sessionsGuard.unlock();
+
         // new session
         if (!(m_session = new WorldSession(id, this, AccountTypes(security), mutetime, locale, account, accountFlags)))
             return false;

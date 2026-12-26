@@ -402,6 +402,8 @@ class World
         void CleanupsBeforeStop();
 
         WorldSession* FindSession(uint32 id) const;
+        /// Held outside the world thread from FindSession to the last use of the session, so that it is not deleted meanwhile
+        std::mutex& GetSessionsLock() { return m_sessionsLock; }
         void AddSession(WorldSession* s);
         bool RemoveSession(uint32 id);
         /// Get the number of current active sessions
@@ -654,6 +656,7 @@ class World
         typedef std::unordered_map<uint32, WorldSession*> SessionMap;
         typedef std::unordered_set<uint32> UniqueSessions;
         SessionMap m_sessions;
+        std::mutex m_sessionsLock;                          // held while the world thread changes m_sessions
         UniqueSessions m_uniqueSessionCount;
         uint32 m_maxActiveSessionCount;
         uint32 m_maxQueuedSessionCount;
