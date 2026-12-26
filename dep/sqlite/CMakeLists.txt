@@ -18,7 +18,7 @@
 
 # Provides cmangos-sqlite
 
-set(SQLITE_MIN_VERSION 3.38.0)                              # unixepoch()
+set(SQLITE_MIN_VERSION 3.38.0)
 set(SQLITE_FETCH_VERSION 3.55.0)
 
 dependency_origin(SQLITE SQLite3)

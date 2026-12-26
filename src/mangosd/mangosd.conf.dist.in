@@ -43,6 +43,8 @@ ConfVersion=2024020101
 #                    hostname;port;username;password;database
 #                        The hostname is always reached over TCP, localhost included
 #                    .;/path/to/unix_socket;username;password;database - use Unix sockets at Unix/Linux
+#                ---SQLITE---
+#                    the path of the database file, for example "db/classicmangos.sqlite"
 #                ---PGSQL---
 #                    hostname;port;username;password;database
 #                    .;/path/to/unix_socket/DIRECTORY or . for default path;username;password;database - use Unix sockets at Unix/Linux

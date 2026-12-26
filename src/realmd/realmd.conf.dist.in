@@ -23,6 +23,7 @@ ConfVersion=2021031501
 #        Default: hostname;port;username;password;database
 #                       The hostname is always reached over TCP, localhost included
 #                 .;/path/to/unix_socket;username;password;database - use Unix sockets at Unix/Linux
+#                 the path of the database file, for example "db/classicrealmd.sqlite" - use SQLite
 #
 #    LogsDir
 #         Logs directory setting.

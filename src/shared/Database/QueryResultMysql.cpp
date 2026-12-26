@@ -17,9 +17,9 @@
  */
 
 #ifndef DO_POSTGRESQL
-#ifndef DO_SQLITE
 
 #include "DatabaseEnv.h"
+#include "QueryResultMysql.h"
 
 QueryResultMysql::QueryResultMysql(MySQLRows&& rows) :
     QueryResult(rows.rowCount, uint32(rows.types.size())), m_rows(std::move(rows)), m_nextRow(0)
@@ -62,5 +62,4 @@ void QueryResultMysql::EndQuery()
     mCurrentRow = nullptr;
 }
 
-#endif
 #endif

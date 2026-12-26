@@ -32,7 +32,7 @@ set(BOOST_FETCH_SHA256 1baff5ff15cf3a36b09711761b2487bab4ad8a32b752419e60ea0c99e
 # The libraries with something to compile, everything else used by the project is only headers
 set(BOOST_COMPILED_LIBRARIES filesystem program_options thread)
 
-if(POSTGRESQL OR SQLITE)
+if(POSTGRESQL)
   set(BOOST_WITH_MYSQL OFF)
 else()
   set(BOOST_WITH_MYSQL ON)

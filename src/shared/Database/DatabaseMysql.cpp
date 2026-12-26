@@ -17,9 +17,10 @@
  */
 
 #ifndef DO_POSTGRESQL
-#ifndef DO_SQLITE
 
 #include "DatabaseEnv.h"
+#include "DatabaseMysql.h"
+#include "QueryResultMysql.h"
 #include "Util/Timer.h"
 #include "Util/Util.h"
 
@@ -392,16 +393,6 @@ namespace
 }
 
 //////////////////////////////////////////////////////////////////////////
-DatabaseMysql::~DatabaseMysql()
-{
-    StopServer();
-}
-
-SqlConnection* DatabaseMysql::CreateConnection()
-{
-    return new MySQLConnection(*this);
-}
-
 //////////////////////////////////////////////////////////////////////////
 MySQLConnection::MySQLConnection(Database& db) : SqlConnection(db)
 {
@@ -697,5 +688,4 @@ bool MySqlPreparedStatement::execute()
     return true;
 }
 
-#endif
 #endif

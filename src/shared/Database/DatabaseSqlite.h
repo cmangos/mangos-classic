@@ -81,17 +81,11 @@ class SQLiteConnection : public SqlConnection
 
     private:
         bool _TransactionCmd(const char* sql);
+        // The queries of the servers are written for MySQL
+        bool AddMySQLFunctions();
         bool _Query(const char* sql, sqlite3_stmt** pStmt);
 
         sqlite3* mSqlite;
-};
-
-class DatabaseSqlite : public Database
-{
-        friend class MaNGOS::OperatorNew<DatabaseSqlite>;
-
-    protected:
-        virtual SqlConnection* CreateConnection() override;
 };
 
 #endif

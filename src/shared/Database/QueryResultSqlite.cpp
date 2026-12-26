@@ -16,7 +16,7 @@
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  */
 
-#ifdef DO_SQLITE
+#ifndef DO_POSTGRESQL
 
 #include "DatabaseEnv.h"
 #include "Util/Errors.h"

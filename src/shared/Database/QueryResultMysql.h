@@ -17,7 +17,6 @@
  */
 
 #ifndef DO_POSTGRESQL
-#ifndef DO_SQLITE
 
 #if !defined(QUERYRESULTMYSQL_H)
 #define QUERYRESULTMYSQL_H
@@ -57,6 +56,5 @@ class QueryResultMysql : public QueryResult
         MySQLRows m_rows;
         uint64 m_nextRow;
 };
-#endif
 #endif
 #endif

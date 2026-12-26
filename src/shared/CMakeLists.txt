@@ -44,6 +44,8 @@ set(SRC_GRP_DATABASE
     Database/DatabaseImpl.h
     Database/DatabaseMysql.cpp
     Database/DatabaseMysql.h
+    Database/DatabaseMysqlOrSqlite.cpp
+    Database/DatabaseMysqlOrSqlite.h
     Database/DatabasePostgre.cpp
     Database/DatabasePostgre.h
     Database/DatabaseSqlite.cpp
@@ -234,7 +236,7 @@ endif()
 if(POSTGRESQL AND POSTGRESQL_FOUND)
   target_include_directories(${LIBRARY_NAME} PUBLIC ${PostgreSQL_INCLUDE_DIRS})
   target_link_libraries(${LIBRARY_NAME} PUBLIC ${PostgreSQL_LIBRARIES})
-elseif(SQLITE)
+elseif(TARGET cmangos-sqlite)
   target_link_libraries(${LIBRARY_NAME} PUBLIC cmangos-sqlite)
 endif()
 

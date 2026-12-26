@@ -17,7 +17,6 @@
  */
 
 #ifndef DO_POSTGRESQL
-#ifndef DO_SQLITE
 
 #ifndef _DATABASEMYSQL_H
 #define _DATABASEMYSQL_H
@@ -84,18 +83,5 @@ class MySQLConnection : public SqlConnection
         std::unique_ptr<MySQLClient> m_client;
 };
 
-class DatabaseMysql : public Database
-{
-        friend class MaNGOS::OperatorNew<DatabaseMysql>;
-
-    public:
-        DatabaseMysql() {}
-        ~DatabaseMysql();
-
-    protected:
-        SqlConnection* CreateConnection() override;
-};
-
-#endif
 #endif
 #endif

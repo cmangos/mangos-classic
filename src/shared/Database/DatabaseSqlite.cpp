@@ -19,7 +19,8 @@
 #include "QueryResultSqlite.h"
 #include <cstdint>
 #include <cstring>
-#ifdef DO_SQLITE
+#include <ctime>
+#ifndef DO_POSTGRESQL
 #include <sqlite3.h>
 
 #include "Util/Util.h"
@@ -30,11 +31,6 @@
 #include "Util/Timer.h"
 #include "DatabaseSqlite.h"
 
-SqlConnection* DatabaseSqlite::CreateConnection()
-{
-    return new SQLiteConnection(*this);
-}
-
 SQLiteConnection::~SQLiteConnection()
 {
     FreePreparedStatements();
@@ -42,19 +38,81 @@ SQLiteConnection::~SQLiteConnection()
     sqlite3_close(mSqlite);
 }
 
-bool SQLiteConnection::Initialize(const char* infoString)
+namespace
 {
-    if (strchr(infoString, ';'))
+    void ResultText(sqlite3_context* context, std::string const& text)
     {
-        sLog.outError("This server is built for SQLite: a DatabaseInfo setting is the path of a database file, "
-                      "not a MySQL connection. Build it without -DSQLITE=ON to use MySQL or MariaDB.");
-        return false;
+        sqlite3_result_text(context, text.c_str(), int(text.size()), SQLITE_TRANSIENT);
     }
 
+    // Local time, as MySQL gives it
+    std::string DateText(time_t date)
+    {
+        tm fields;
+#ifdef _WIN32
+        if (localtime_s(&fields, &date) != 0)
+            return {};
+#else
+        if (!localtime_r(&date, &fields))
+            return {};
+#endif
+        char text[32];
+        return std::string(text, strftime(text, sizeof(text), "%Y-%m-%d %H:%M:%S", &fields));
+    }
+
+    // NOW()
+    void Now(sqlite3_context* context, int, sqlite3_value**)
+    {
+        ResultText(context, DateText(time(nullptr)));
+    }
+
+    // UNIX_TIMESTAMP()
+    void UnixTimestamp(sqlite3_context* context, int, sqlite3_value**)
+    {
+        sqlite3_result_int64(context, time(nullptr));
+    }
+
+    // FROM_UNIXTIME(seconds)
+    void FromUnixTime(sqlite3_context* context, int, sqlite3_value** values)
+    {
+        if (sqlite3_value_type(values[0]) != SQLITE_NULL)
+            ResultText(context, DateText(time_t(sqlite3_value_int64(values[0]))));
+    }
+
+    // CONCAT(text, ...): NULL when one of them is, contrary to the one that SQLite has since 3.44
+    void Concat(sqlite3_context* context, int count, sqlite3_value** values)
+    {
+        std::string text;
+        for (int i = 0; i < count; ++i)
+        {
+            unsigned char const* value = sqlite3_value_text(values[i]);
+            if (!value)
+                return;
+
+            text.append(reinterpret_cast<char const*>(value), size_t(sqlite3_value_bytes(values[i])));
+        }
+        ResultText(context, text);
+    }
+}
+
+bool SQLiteConnection::AddMySQLFunctions()
+{
+    auto const add = [this](char const* name, int parameters, void (*function)(sqlite3_context*, int, sqlite3_value**))
+    {
+        return sqlite3_create_function(mSqlite, name, parameters, SQLITE_UTF8, nullptr, function, nullptr, nullptr) == SQLITE_OK;
+    };
+
+    return add("NOW", 0, Now) && add("UNIX_TIMESTAMP", 0, UnixTimestamp) && add("FROM_UNIXTIME", 1, FromUnixTime)
+        && add("CONCAT", -1, Concat);
+}
+
+bool SQLiteConnection::Initialize(const char* infoString)
+{
     // no SQLITE_OPEN_CREATE: a wrong path would give an empty database
     if (sqlite3_open_v2(infoString, &mSqlite, SQLITE_OPEN_READWRITE, nullptr) != SQLITE_OK)
     {
-        sLog.outError("Could not open the SQLite database '%s': %s", infoString, sqlite3_errmsg(mSqlite));
+        sLog.outError("Could not open the SQLite database '%s': %s. For MySQL or MariaDB, the setting is "
+                      "\"hostname;port;username;password;database\".", infoString, sqlite3_errmsg(mSqlite));
         return false;
     }
     // realmd and mangosd share the login database, and each process opens several connections: a statement, the pragmas
@@ -64,6 +122,12 @@ bool SQLiteConnection::Initialize(const char* infoString)
     sqlite3_exec(mSqlite, "PRAGMA synchronous=1;", 0, 0, 0);
     sqlite3_exec(mSqlite, "PRAGMA secure_delete=off;", 0, 0, 0);
     sqlite3_exec(mSqlite, "PRAGMA encoding='UTF-8';", 0, 0, 0);
+
+    if (!AddMySQLFunctions())
+    {
+        sLog.outError("Could not prepare the SQLite database '%s': %s", infoString, sqlite3_errmsg(mSqlite));
+        return false;
+    }
 
     DETAIL_LOG("Connected to SQLite database at %s", infoString);
 
