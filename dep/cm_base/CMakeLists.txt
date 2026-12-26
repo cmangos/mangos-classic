@@ -23,8 +23,8 @@
 # Without either, it is downloaded in the build folder.
 
 # The version of this core: a commit of cm_base, and the checksum of its archive
-set(CM_BASE_VERSION 31c6f0c91e22daca0c47bca87d402c3b17b3c7d7)
-set(CM_BASE_SHA256 1114e6e103eb15c6d332449f57a9ad040135d1ac6b2812d1ad5d7bf6bb0f23fe)
+set(CM_BASE_VERSION 9ec33b826681a698ec429532b3029a30cb64ebca)
+set(CM_BASE_SHA256 c9e4868e7475e4e8bb118e6318b48ce5a857e5e1dbb097c68f278509018f3dde)
 
 option(USE_LOCAL_CM_BASE "Use the folder cm_base beside this one, when there is one" ON)
 
