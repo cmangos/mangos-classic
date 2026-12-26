@@ -24,14 +24,14 @@ jobs:
       matrix:
        include:
           - os: ubuntu-24.04
-            COMPILER_CC: gcc-12
-            COMPILER_PP: g++-12
+            COMPILER_CC: gcc-14
+            COMPILER_PP: g++-14
             USE_PCH: ON
             EXTRA_BUILD: ""
 
           - os: ubuntu-24.04
-            COMPILER_CC: clang
-            COMPILER_PP: clang++
+            COMPILER_CC: clang-19
+            COMPILER_PP: clang++-19
             USE_PCH: ON
             EXTRA_BUILD: "-DBUILD_EXTRACTORS=ON -DBUILD_AHBOT=ON -DBUILD_PLAYERBOTS=ON "
 
@@ -40,6 +40,9 @@ jobs:
         uses: actions/checkout@v7
         with:
           path: ${{env.REPO_DIR}}
+
+      - name: Install the compilers
+        run: sudo apt-get update && sudo apt-get install -y g++-14 clang-19
 
       - name: Setup sccache
         uses: mozilla-actions/sccache-action@v0.0.11
