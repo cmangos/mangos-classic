@@ -527,7 +527,12 @@ bool WorldSocket::HandleAuthSession(WorldPacket& recvPacket)
             // Session exist so player is reconnecting
             // check if we can request a new socket
             if (!session->RequestNewSocket(self.get()))
+            {
+                // the session never owns this socket, so it would not clear the pointer when it is deleted
+                self->Close();
+                self->FinalizeSession();
                 return;
+            }
 
             DEBUG_LOG("WorldSocket::HandleAuthSession reconnect loading data for account '%s' from %s", account.c_str(), address.c_str());
             session->SetGameBuild(ClientBuild);
@@ -606,6 +611,7 @@ bool WorldSocket::HandlePing(WorldPacket& recvPacket)
 
             if (max_count && m_overSpeedPings > max_count)
             {
+                std::lock_guard<std::mutex> guard(m_sessionMutex);
                 if (m_session && m_session->GetSecurity() == SEC_PLAYER)
                 {
                     sLog.outError("WorldSocket::HandlePing: Player kicked for "
