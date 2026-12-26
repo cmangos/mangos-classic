@@ -118,6 +118,13 @@ WorldSession::~WorldSession()
 
         m_socket->FinalizeSession();
     }
+
+    // the same for a reconnecting socket that was accepted but not taken over yet
+    if (m_requestSocket)
+    {
+        m_requestSocket->Close();
+        m_requestSocket->FinalizeSession();
+    }
 }
 
 void WorldSession::SetOffline()

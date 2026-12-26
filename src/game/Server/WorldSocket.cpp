@@ -522,17 +522,27 @@ bool WorldSocket::HandleAuthSession(WorldPacket& recvPacket)
 
         // defer operation to session thread context to avoid any race conditions
         auto self = shared_from_this();
-        m_session->GetMessager().AddMessage([self, ClientBuild, clientOS, clientPlatform, account, address = address, K, id, recvPacket = recvPacket](WorldSession* session)
+
+        // a socket the session does not take over, because it refuses it or is deleted before the message runs,
+        // is never finalized by the session: end it with the message
+        auto const taken = std::make_shared<bool>(false);
+        std::shared_ptr<void> const endUnlessTaken(nullptr, [self, taken](void*)
+        {
+            if (*taken)
+                return;
+
+            self->Close();
+            self->FinalizeSession();
+        });
+
+        m_session->GetMessager().AddMessage([self, taken, endUnlessTaken, ClientBuild, clientOS, clientPlatform, account, address = address, K, id, recvPacket = recvPacket](WorldSession* session)
         {
             // Session exist so player is reconnecting
             // check if we can request a new socket
             if (!session->RequestNewSocket(self.get()))
-            {
-                // the session never owns this socket, so it would not clear the pointer when it is deleted
-                self->Close();
-                self->FinalizeSession();
                 return;
-            }
+
+            *taken = true;
 
             DEBUG_LOG("WorldSocket::HandleAuthSession reconnect loading data for account '%s' from %s", account.c_str(), address.c_str());
             session->SetGameBuild(ClientBuild);
