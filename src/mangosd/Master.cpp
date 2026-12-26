@@ -39,6 +39,7 @@
 
 #include "Config/Config.h"
 #include "Database/DatabaseEnv.h"
+#include "Database/WorldContent.h"
 #include "Policies/Singleton.h"
 
 #include <cm/net/Server.h>
@@ -407,6 +408,9 @@ bool Master::_StartDB()
         sLog.outError("Database not specified in configuration file");
         return false;
     }
+    if (!WorldContent::Prepare("", true))
+        return false;
+
     sLog.outString("World Database total connections: %i", nConnections + 1);
 
     ///- Initialise the world database

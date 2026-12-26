@@ -22,6 +22,7 @@
 
 #include "Common.h"
 #include "Database/DatabaseEnv.h"
+#include "Database/WorldContent.h"
 #include "Config/Config.h"
 #include "Util/ProgressBar.h"
 #include "Log/Log.h"
@@ -77,7 +78,7 @@ extern std::string_view const ConfigDocumentation;           // the text of the 
 /// Launch the mangos server
 int main(int argc, char* argv[])
 {
-    std::string auctionBotConfig, configFile, aiPlayerBotConfig, serviceParameter, settingsPart, otherDatabase;
+    std::string auctionBotConfig, configFile, aiPlayerBotConfig, serviceParameter, settingsPart, otherDatabase, worldAction;
     std::vector<std::string> newSettings;
 
     boost::program_options::options_description desc("Allowed options");
@@ -88,6 +89,7 @@ int main(int argc, char* argv[])
     ("settings", boost::program_options::value<std::string>(&settingsPart)->implicit_value(""), "print the settings that have this text in their name, and exit")
     ("set", boost::program_options::value<std::vector<std::string>>(&newSettings), "change a setting, name=value, and exit")
     ("reset", "give all the settings their default values, and exit")
+    ("world", boost::program_options::value<std::string>(&worldAction), "for a world in SQLite. status: print where it is and what is wrong; update: install the newest one; repair: install a clean one; restore: put back the one that was there before. And exit")
     ("use", boost::program_options::value<std::string>(&otherDatabase), "use this database of settings instead, made when it is not there")
 #ifdef ENABLE_PLAYERBOTS
     ("aiplayerbot,p", boost::program_options::value<std::string>(&aiPlayerBotConfig)->default_value(_D_AIPLAYERBOT_CONFIG), "aiplayerbot configuration file")
@@ -172,6 +174,19 @@ int main(int argc, char* argv[])
     if (isCommand)
         return sConfig.RunCommands(newSettings, vm.count("settings") ? &settingsPart : nullptr, vm.count("show")) ? 0 : 1;
 
+    if (vm.count("world") && !WorldContent::IsAction(worldAction))
+    {
+        std::cerr << "ERROR: --world needs status, update, repair or restore" << std::endl;
+        return 1;
+    }
+    if (worldAction == "status")
+    {
+        std::cout << WorldContent::Status() << std::flush;
+        return 0;
+    }
+    if (!worldAction.empty())
+        return WorldContent::Prepare(worldAction, false) ? 0 : 1;
+
 #if defined(_WIN32) && defined(_MSC_VER)
     WheatyExceptionReport::SetLogsDir(sConfig.GetStringDefault("LogsDir").c_str());
 #endif
@@ -182,6 +197,9 @@ int main(int argc, char* argv[])
         switch (::tolower(serviceParameter[0]))
         {
             case 'r':
+                // while there is a terminal, and time: who starts the daemon does not wait long
+                if (!WorldContent::Prepare("", false))
+                    return 1;
                 // before the first use of sLog: its threads would not follow
                 startDaemon();
                 break;

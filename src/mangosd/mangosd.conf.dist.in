@@ -45,9 +45,19 @@ ConfVersion=2024020101
 #                    .;/path/to/unix_socket;username;password;database - use Unix sockets at Unix/Linux
 #                ---SQLITE---
 #                    the path of the database file, for example "db/classicmangos.sqlite"
+#                    That of the world is installed there when it does not exist, if its name ends with .db or .sqlite, and
+#                    replaced when the server needs another version. Your changes go in files, custom/world/<name>.sql beside it:
+#                    each is made once, again when you change its file, and again in each new world.
+#                    A problem with the world: mangosd --world status, and mangosd --help.
 #                ---PGSQL---
 #                    hostname;port;username;password;database
 #                    .;/path/to/unix_socket/DIRECTORY or . for default path;username;password;database - use Unix sockets at Unix/Linux
+#
+#    SQLite.DownloadAddress
+#        Where the databases for SQLite are published. Never used with MySQL.
+#        Default: ""    - the address that this version of the server knows
+#                 "off" - nothing is downloaded: put the .zip beside the database yourself
+#                 an address, http or https, for databases of yours: classic-world-<version>.zip and .txt
 #
 #    LoginDatabaseConnections
 #    WorldDatabaseConnections
@@ -86,6 +96,7 @@ LoginDatabaseInfo     = "127.0.0.1;3306;mangos;mangos;classicrealmd"
 WorldDatabaseInfo     = "127.0.0.1;3306;mangos;mangos;classicmangos"
 CharacterDatabaseInfo = "127.0.0.1;3306;mangos;mangos;classiccharacters"
 LogsDatabaseInfo      = "127.0.0.1;3306;mangos;mangos;classiclogs"
+SQLite.DownloadAddress = ""
 LoginDatabaseConnections = 1
 WorldDatabaseConnections = 1
 CharacterDatabaseConnections = 1

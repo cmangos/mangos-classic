@@ -95,11 +95,11 @@ namespace
     }
 }
 
-bool SQLiteConnection::AddMySQLFunctions()
+bool SQLiteConnection::AddMySQLFunctions(sqlite3* sqlite)
 {
-    auto const add = [this](char const* name, int parameters, void (*function)(sqlite3_context*, int, sqlite3_value**))
+    auto const add = [sqlite](char const* name, int parameters, void (*function)(sqlite3_context*, int, sqlite3_value**))
     {
-        return sqlite3_create_function(mSqlite, name, parameters, SQLITE_UTF8, nullptr, function, nullptr, nullptr) == SQLITE_OK;
+        return sqlite3_create_function(sqlite, name, parameters, SQLITE_UTF8, nullptr, function, nullptr, nullptr) == SQLITE_OK;
     };
 
     return add("NOW", 0, Now) && add("UNIX_TIMESTAMP", 0, UnixTimestamp) && add("FROM_UNIXTIME", 1, FromUnixTime)
@@ -123,7 +123,7 @@ bool SQLiteConnection::Initialize(const char* infoString)
     sqlite3_exec(mSqlite, "PRAGMA secure_delete=off;", 0, 0, 0);
     sqlite3_exec(mSqlite, "PRAGMA encoding='UTF-8';", 0, 0, 0);
 
-    if (!AddMySQLFunctions())
+    if (!AddMySQLFunctions(mSqlite))
     {
         sLog.outError("Could not prepare the SQLite database '%s': %s", infoString, sqlite3_errmsg(mSqlite));
         return false;

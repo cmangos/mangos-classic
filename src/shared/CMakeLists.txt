@@ -69,6 +69,8 @@ set(SRC_GRP_DATABASE
     Database/SQLStorage.cpp
     Database/SQLStorage.h
     Database/SQLStorageImpl.h
+    Database/WorldContent.cpp
+    Database/WorldContent.h
 )
 
 set(SRC_GRP_DATABASE_DBC
@@ -214,7 +216,7 @@ target_include_directories(${LIBRARY_NAME}
 )
 
 target_link_libraries(${LIBRARY_NAME} PUBLIC cmangos-compile-option-interface)
-target_link_libraries(${LIBRARY_NAME} PRIVATE cm::log PUBLIC cm::config cm::net cm::paths)
+target_link_libraries(${LIBRARY_NAME} PRIVATE cm::log PUBLIC cm::config cm::content cm::net cm::paths)
 
 if(UNIX)
   target_link_libraries(${LIBRARY_NAME}

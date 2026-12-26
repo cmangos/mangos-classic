@@ -70,6 +70,9 @@ class SQLiteConnection : public SqlConnection
         QueryNamedResult* QueryNamed(const char* sql) override;
         bool Execute(const char* sql) override;
 
+        // The queries of the servers are written for MySQL: the functions that SQLite does not have
+        static bool AddMySQLFunctions(sqlite3* sqlite);
+
         unsigned long escape_string(char* to, const char* from, unsigned long length) override;
 
         bool BeginTransaction() override;
@@ -81,8 +84,6 @@ class SQLiteConnection : public SqlConnection
 
     private:
         bool _TransactionCmd(const char* sql);
-        // The queries of the servers are written for MySQL
-        bool AddMySQLFunctions();
         bool _Query(const char* sql, sqlite3_stmt** pStmt);
 
         sqlite3* mSqlite;

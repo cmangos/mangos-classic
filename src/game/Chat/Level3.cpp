@@ -18,6 +18,7 @@
 
 #include "Common.h"
 #include "Database/DatabaseEnv.h"
+#include "Database/WorldContent.h"
 #include "Server/WorldSession.h"
 #include "World/World.h"
 #include "Globals/ObjectMgr.h"
@@ -344,6 +345,25 @@ bool ChatHandler::HandleConfigSetCommand(char* args)
     }
 
     SendSysMessage("Used after reload config, or when the server starts again for some of them.");
+    return true;
+}
+
+// The changes of the user in the world: the files of custom/world
+bool ChatHandler::HandleCustomListCommand(char* /*args*/)
+{
+    SendSysMessage(WorldContent::ListChanges().c_str());
+    return true;
+}
+
+bool ChatHandler::HandleCustomOffCommand(char* args)
+{
+    SendSysMessage(WorldContent::SetChangeActive(args, false).c_str());
+    return true;
+}
+
+bool ChatHandler::HandleCustomOnCommand(char* args)
+{
+    SendSysMessage(WorldContent::SetChangeActive(args, true).c_str());
     return true;
 }
 
