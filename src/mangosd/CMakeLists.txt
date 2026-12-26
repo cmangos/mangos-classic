@@ -80,10 +80,7 @@ if(WIN32)
   set_target_properties(${EXECUTABLE_NAME} PROPERTIES VS_DEBUGGER_WORKING_DIRECTORY "${DEV_BIN_DIR}")
   set_target_properties(${EXECUTABLE_NAME} PROPERTIES PROJECT_LABEL "WorldServer")
 
-  # Add conf file to dev folder
-  add_custom_command(TARGET ${EXECUTABLE_NAME} POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different \"${CMAKE_CURRENT_SOURCE_DIR}/mangosd.conf.dist.in\" \"$<TARGET_FILE_DIR:${EXECUTABLE_NAME}>/mangosd.conf.dist\")
-
+  # Add the conf files of the modules to dev folder
   add_custom_command(TARGET ${EXECUTABLE_NAME} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different \"${CMAKE_SOURCE_DIR}/src/game/Anticheat/module/anticheat.conf.dist.in\" \"$<TARGET_FILE_DIR:${EXECUTABLE_NAME}>/anticheat.conf.dist\")
 
@@ -123,9 +120,8 @@ if (NOT WIN32)
   install(FILES run-mangosd DESTINATION ${BIN_DIR})
 endif()
 install(TARGETS ${EXECUTABLE_NAME} DESTINATION ${BIN_DIR})
+# The settings of a new server, and their explanations: inside the program, not installed
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/mangosd.conf.dist.in ${CMAKE_CURRENT_BINARY_DIR}/mangosd.conf.dist)
-install(FILES ${CMAKE_CURRENT_BINARY_DIR}/mangosd.conf.dist DESTINATION ${CONF_DIR})
-# The settings of a new server, and their explanations
 cm_embed_text(${EXECUTABLE_NAME} ConfigDocumentation "${CMAKE_CURRENT_BINARY_DIR}/mangosd.conf.dist")
 
 if (BUILD_AHBOT)

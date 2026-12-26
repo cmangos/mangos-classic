@@ -43,7 +43,7 @@ add_executable(${EXECUTABLE_NAME}
   ${EXECUTABLE_SRCS}
 )
 
-# The settings of a new server, and their explanations
+# The settings of a new server, and their explanations: inside the program, not installed
 cm_embed_text(${EXECUTABLE_NAME} ConfigDocumentation "${CMAKE_CURRENT_SOURCE_DIR}/realmd.conf.dist.in")
 
 target_link_libraries(${EXECUTABLE_NAME}
@@ -68,10 +68,6 @@ if(WIN32)
   set_target_properties(${EXECUTABLE_NAME} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${DEV_BIN_DIR}")
   set_target_properties(${EXECUTABLE_NAME} PROPERTIES VS_DEBUGGER_WORKING_DIRECTORY "${DEV_BIN_DIR}")
   set_target_properties(${EXECUTABLE_NAME} PROPERTIES PROJECT_LABEL "AuthServer")
-
-  # Add conf file to dev folder
-  add_custom_command(TARGET ${EXECUTABLE_NAME} POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different \"${CMAKE_CURRENT_SOURCE_DIR}/realmd.conf.dist.in\" \"$<TARGET_FILE_DIR:${EXECUTABLE_NAME}>/realmd.conf.dist\")
 endif()
 
 set(EXECUTABLE_LINK_FLAGS "")
@@ -92,7 +88,6 @@ if (NOT WIN32)
   install(FILES run-realmd DESTINATION ${BIN_DIR})
 endif()
 install(TARGETS ${EXECUTABLE_NAME} DESTINATION ${BIN_DIR})
-install(FILES realmd.conf.dist.in DESTINATION ${CONF_DIR} RENAME realmd.conf.dist)
 
 if(MSVC)
   install(FILES $<TARGET_PDB_FILE:${EXECUTABLE_NAME}> DESTINATION ${BIN_DIR} CONFIGURATIONS Debug)
