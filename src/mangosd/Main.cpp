@@ -198,7 +198,7 @@ int main(int argc, char* argv[])
         {
             case 'r':
                 // while there is a terminal, and time: who starts the daemon does not wait long
-                if (!WorldContent::Prepare("", false))
+                if (!DatabaseContent::AreAccountsReady(false) || !DatabaseContent::PrepareCharacters(false) || !DatabaseContent::PrepareLogs(false) || !WorldContent::Prepare("", false))
                     return 1;
                 // before the first use of sLog: its threads would not follow
                 startDaemon();

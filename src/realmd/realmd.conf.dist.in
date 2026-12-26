@@ -24,6 +24,13 @@ ConfVersion=2021031501
 #                       The hostname is always reached over TCP, localhost included
 #                 .;/path/to/unix_socket;username;password;database - use Unix sockets at Unix/Linux
 #                 the path of the database file, for example "db/classicrealmd.sqlite" - use SQLite
+#                     It is made there when it does not exist, if its name ends with .db or .sqlite, and updated by realmd
+#
+#    SQLite.DownloadAddress
+#        Where the databases for SQLite are published. Never used with MySQL.
+#        Default: ""    - the address that this version of the server knows
+#                 "off" - nothing is downloaded: put the .zip beside the database yourself
+#                 an address, http or https, for databases of yours: classic-realmd-<version>.zip and .txt
 #
 #    LogsDir
 #         Logs directory setting.
@@ -138,6 +145,7 @@ ConfVersion=2021031501
 ###################################################################################################################
 
 LoginDatabaseInfo = "127.0.0.1;3306;mangos;mangos;classicrealmd"
+SQLite.DownloadAddress = ""
 LogsDir = ""
 MaxPingTime = 30
 RealmServerPort = 3724

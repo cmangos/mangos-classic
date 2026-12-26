@@ -45,9 +45,10 @@ ConfVersion=2024020101
 #                    .;/path/to/unix_socket;username;password;database - use Unix sockets at Unix/Linux
 #                ---SQLITE---
 #                    the path of the database file, for example "db/classicmangos.sqlite"
-#                    That of the world is installed there when it does not exist, if its name ends with .db or .sqlite, and
-#                    replaced when the server needs another version. Your changes go in files, custom/world/<name>.sql beside it:
-#                    each is made once, again when you change its file, and again in each new world.
+#                    A database that does not exist is made there, if its name ends with .db or .sqlite: that of the accounts by
+#                    realmd, the others by mangosd. They are updated in the same way, and the old one is kept beside it.
+#                    The world is replaced as a whole. Your changes go in files, custom/world/<name>.sql beside it: each is made
+#                    once, again when you change its file, and again in each new world.
 #                    A problem with the world: mangosd --world status, and mangosd --help.
 #                ---PGSQL---
 #                    hostname;port;username;password;database

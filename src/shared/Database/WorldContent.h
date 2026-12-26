@@ -40,4 +40,17 @@ namespace WorldContent
     std::string SetChangeActive(std::string const& name, bool active);
 }
 
+/// The other databases of a server that uses SQLite: made when they are not there, and updated, with everything that is in them.
+/// Each has one owner: realmd for the accounts, mangosd for the characters and the logs.
+/// These functions work as WorldContent::Prepare
+namespace DatabaseContent
+{
+    bool PrepareAccounts(bool useLog);
+    bool PrepareCharacters(bool useLog);
+    bool PrepareLogs(bool useLog);
+
+    // For mangosd, which only uses the accounts. False: realmd has not prepared them, and what to do was said
+    bool AreAccountsReady(bool useLog);
+}
+
 #endif

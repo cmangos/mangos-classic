@@ -408,7 +408,7 @@ bool Master::_StartDB()
         sLog.outError("Database not specified in configuration file");
         return false;
     }
-    if (!WorldContent::Prepare("", true))
+    if (!DatabaseContent::AreAccountsReady(true) || !DatabaseContent::PrepareCharacters(true) || !DatabaseContent::PrepareLogs(true) || !WorldContent::Prepare("", true))
         return false;
 
     sLog.outString("World Database total connections: %i", nConnections + 1);

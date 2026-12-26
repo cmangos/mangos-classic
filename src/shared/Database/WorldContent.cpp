@@ -35,12 +35,13 @@
 namespace
 {
     char const* const WorldKind = "world";
-    char const* const WorldName = "classic-world";
+    // "classic-world", "classic-characters"...
+    std::string const PublishedName = "classic-";
     // Not the value of the setting, which stays in the database of a server: this one changes with the server
     char const* const PublishedAddress = "https://github.com/cmangos/classic-db/releases/download/sqlite";
 
     // Empty: it is not SQLite
-    std::filesystem::path WorldFile(std::string const& databaseInfo)
+    std::filesystem::path SqliteFile(std::string const& databaseInfo)
     {
 #ifdef DO_POSTGRESQL
         return {};
@@ -54,7 +55,7 @@ namespace
 
     std::filesystem::path CustomDatabase()
     {
-        std::filesystem::path const world = WorldFile(sConfig.GetStringDefault("WorldDatabaseInfo"));
+        std::filesystem::path const world = SqliteFile(sConfig.GetStringDefault("WorldDatabaseInfo"));
         return world.empty() ? world : cm::content::custom_database(world);
     }
 
@@ -71,20 +72,69 @@ namespace
         { "restore", cm::content::Action::restore },
     };
 
-    cm::content::Options WorldOptions()
+    cm::content::Options BaseOptions(char const* setting, char const* kind, char const* revision)
     {
         cm::content::Options options;
-        options.database = WorldFile(sConfig.GetStringDefault("WorldDatabaseInfo"));
-        options.published_name = WorldName;
-        options.schema = std::string(REVISION_DB_MANGOS).substr(std::string("required_").size());
+        options.database = SqliteFile(sConfig.GetStringDefault(setting));
+        options.published_name = PublishedName + kind;
+        options.schema = std::string(revision).substr(std::string("required_").size());
+        options.kind = kind;
         options.address = sConfig.GetStringDefault("SQLite.DownloadAddress");
         if (options.address.empty())
             options.address = PublishedAddress;
         else if (options.address == "off")
             options.address.clear();
-        options.kind = WorldKind;
+        return options;
+    }
+
+    cm::content::Options WorldOptions()
+    {
+        cm::content::Options options = BaseOptions("WorldDatabaseInfo", WorldKind, REVISION_DB_MANGOS);
         options.command = "mangosd --world";
         return options;
+    }
+
+    // What the user sees and answers
+    void AddSpeech(cm::content::Options& options, bool useLog)
+    {
+        options.say = [useLog](cm::content::Level level, std::string const& text)
+        {
+            if (!useLog)
+                std::cout << text << std::endl;
+            else if (level == cm::content::Level::problem)
+                sLog.outError("%s", text.c_str());
+            else
+                sLog.outString("%s", text.c_str());
+        };
+        // The log is written by another thread: the question comes after what was said before it
+        options.ask = [useLog](std::string const& question, std::vector<std::string> const& choices, std::size_t otherwise)
+        {
+            if (useLog)
+                sLog.Flush();
+            return cm::config::ask_in_terminal(std::chrono::seconds(30))(question, choices, otherwise);
+        };
+        options.progress = [say = options.say, tenth = uint64(0)](uint64 done, uint64 total) mutable
+        {
+            if (total > 10000000 && done * 10 / total > tenth && done < total)
+            {
+                tenth = done * 10 / total;
+                say(cm::content::Level::info, "  " + std::to_string(tenth * 10) + "%");
+            }
+        };
+    }
+
+    bool PrepareRows(cm::content::Options options, char const* versionTable, bool useLog)
+    {
+        if (options.database.empty())
+            return true;
+
+        AddSpeech(options, useLog);
+        options.version_table = versionTable;
+        options.keep_rows = true;
+        auto const result = cm::content::prepare(options);
+        if (!result)
+            options.say(cm::content::Level::problem, result.error());
+        return result.has_value();
     }
 }
 
@@ -100,15 +150,7 @@ bool WorldContent::Prepare(std::string const& action, bool useLog)
         return true;
 
     cm::content::Options options = WorldOptions();
-    options.say = [useLog](cm::content::Level level, std::string const& text)
-    {
-        if (!useLog)
-            std::cout << text << std::endl;
-        else if (level == cm::content::Level::problem)
-            sLog.outError("%s", text.c_str());
-        else
-            sLog.outString("%s", text.c_str());
-    };
+    AddSpeech(options, useLog);
 
     if (options.database.empty())
     {
@@ -121,21 +163,6 @@ bool WorldContent::Prepare(std::string const& action, bool useLog)
 #ifndef DO_POSTGRESQL
     options.add_functions = SQLiteConnection::AddMySQLFunctions;
 #endif
-    // The log is written by another thread: the question comes after what was said before it
-    options.ask = [useLog](std::string const& question, std::vector<std::string> const& choices, std::size_t otherwise)
-    {
-        if (useLog)
-            sLog.Flush();
-        return cm::config::ask_in_terminal(std::chrono::seconds(30))(question, choices, otherwise);
-    };
-    options.progress = [say = options.say, tenth = uint64(0)](uint64 done, uint64 total) mutable
-    {
-        if (done * 10 / total > tenth && done < total)
-        {
-            tenth = done * 10 / total;
-            say(cm::content::Level::info, "  " + std::to_string(tenth * 10) + "%");
-        }
-    };
 
     auto const result = cm::content::prepare(options);
     if (!result)
@@ -186,4 +213,37 @@ std::string WorldContent::SetChangeActive(std::string const& name, bool active)
         return done.error();
     return active ? "It is made when the server starts again."
                   : "It is taken out when the server starts again: a clean world is installed, with your other changes.";
+}
+
+bool DatabaseContent::PrepareAccounts(bool useLog)
+{
+    return PrepareRows(BaseOptions("LoginDatabaseInfo", "realmd", REVISION_DB_REALMD), "realmd_db_version", useLog);
+}
+
+bool DatabaseContent::PrepareCharacters(bool useLog)
+{
+    return PrepareRows(BaseOptions("CharacterDatabaseInfo", "characters", REVISION_DB_CHARACTERS), "character_db_version", useLog);
+}
+
+bool DatabaseContent::PrepareLogs(bool useLog)
+{
+    return PrepareRows(BaseOptions("LogsDatabaseInfo", "logs", REVISION_DB_LOGS), "logs_db_version", useLog);
+}
+
+bool DatabaseContent::AreAccountsReady(bool useLog)
+{
+    cm::content::Options options = BaseOptions("LoginDatabaseInfo", "realmd", REVISION_DB_REALMD);
+    if (options.database.empty())
+        return true;
+
+    AddSpeech(options, useLog);
+    std::string const version = cm::content::schema_of(options.database, "realmd_db_version");
+    if (version == options.schema)
+        return true;
+
+    std::string const file = options.database.string();
+    options.say(cm::content::Level::problem, version.empty() ? "The database of the accounts is not there yet, or cannot be read: " + file + "."
+        : "The database of the accounts, " + file + ", has the version " + version + ", and this server needs " + options.schema + ".");
+    options.say(cm::content::Level::problem, "realmd makes it and updates it: start the realmd that comes with this server first, then start this one again.");
+    return false;
 }

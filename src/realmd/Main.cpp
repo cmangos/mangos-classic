@@ -22,6 +22,7 @@
 
 #include "Common.h"
 #include "Database/DatabaseEnv.h"
+#include "Database/WorldContent.h"
 #include "RealmList.h"
 
 #include "Config/Config.h"
@@ -165,6 +166,9 @@ int main(int argc, char* argv[])
         {
             case 'r':
                 // before the first use of sLog: its threads would not follow
+                // while there is a terminal, and time: who starts the daemon does not wait long
+                if (!DatabaseContent::PrepareAccounts(false))
+                    return 1;
                 startDaemon();
                 break;
             case 's':
@@ -407,6 +411,9 @@ bool StartDB()
         sLog.outError("Database not specified");
         return false;
     }
+
+    if (!DatabaseContent::PrepareAccounts(true))
+        return false;
 
     sLog.outString("Login Database total connections: %i", 1 + 1);
 
