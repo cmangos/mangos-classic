@@ -37,19 +37,19 @@ ConfVersion=2024020101
 #    WorldDatabaseInfo
 #    CharacterDatabaseInfo
 #    LogsDatabaseInfo
-#        Database connection settings for the world server.
-#        Default:
-#                ---MYSQL---
-#                    hostname;port;username;password;database
-#                        The hostname is always reached over TCP, localhost included
-#                    .;/path/to/unix_socket;username;password;database - use Unix sockets at Unix/Linux
+#        The databases of the world server.
 #                ---SQLITE---
-#                    the path of the database file, for example "db/classicmangos.sqlite"
+#                    the path of a file: "db/classicmangos.sqlite" (default). When it is not whole, it starts from the folder of the
+#                    settings, mangosd.db.
 #                    A database that does not exist is made there, if its name ends with .db or .sqlite: that of the accounts by
 #                    realmd, the others by mangosd. They are updated in the same way, and the old one is kept beside it.
 #                    The world is replaced as a whole. Your changes go in files, custom/world/<name>.sql beside it: each is made
 #                    once, again when you change its file, and again in each new world.
 #                    A problem with the world: mangosd --world status, and mangosd --help.
+#                ---MYSQL---
+#                    hostname;port;username;password;database, for example "127.0.0.1;3306;mangos;mangos;classicmangos"
+#                        The hostname is always reached over TCP, localhost included
+#                    .;/path/to/unix_socket;username;password;database - use Unix sockets at Unix/Linux
 #                ---PGSQL---
 #                    hostname;port;username;password;database
 #                    .;/path/to/unix_socket/DIRECTORY or . for default path;username;password;database - use Unix sockets at Unix/Linux
@@ -93,10 +93,10 @@ ConfVersion=2024020101
 RealmID = 1
 DataDir = "."
 LogsDir = ""
-LoginDatabaseInfo     = "127.0.0.1;3306;mangos;mangos;classicrealmd"
-WorldDatabaseInfo     = "127.0.0.1;3306;mangos;mangos;classicmangos"
-CharacterDatabaseInfo = "127.0.0.1;3306;mangos;mangos;classiccharacters"
-LogsDatabaseInfo      = "127.0.0.1;3306;mangos;mangos;classiclogs"
+LoginDatabaseInfo     = "db/classicrealmd.sqlite"
+WorldDatabaseInfo     = "db/classicmangos.sqlite"
+CharacterDatabaseInfo = "db/classiccharacters.sqlite"
+LogsDatabaseInfo      = "db/classiclogs.sqlite"
 SQLite.DownloadAddress = ""
 LoginDatabaseConnections = 1
 WorldDatabaseConnections = 1

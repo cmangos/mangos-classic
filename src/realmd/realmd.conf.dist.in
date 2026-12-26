@@ -19,12 +19,12 @@ ConfVersion=2021031501
 # REALMD SETTINGS
 #
 #    LoginDatabaseInfo
-#        Database connection settings for the realm server.
-#        Default: hostname;port;username;password;database
-#                       The hostname is always reached over TCP, localhost included
+#        The database of the accounts. The same as LoginDatabaseInfo of mangosd.
+#        Default: "db/classicrealmd.sqlite" - a file of SQLite. When the path is not whole, it starts from the folder of the settings,
+#                       realmd.db. It is made there when it does not exist, if its name ends with .db or .sqlite, and updated
+#                 hostname;port;username;password;database - use MySQL or MariaDB, for example
+#                       "127.0.0.1;3306;mangos;mangos;classicrealmd". The hostname is always reached over TCP, localhost included
 #                 .;/path/to/unix_socket;username;password;database - use Unix sockets at Unix/Linux
-#                 the path of the database file, for example "db/classicrealmd.sqlite" - use SQLite
-#                     It is made there when it does not exist, if its name ends with .db or .sqlite, and updated by realmd
 #
 #    SQLite.DownloadAddress
 #        Where the databases for SQLite are published. Never used with MySQL.
@@ -144,7 +144,7 @@ ConfVersion=2021031501
 #
 ###################################################################################################################
 
-LoginDatabaseInfo = "127.0.0.1;3306;mangos;mangos;classicrealmd"
+LoginDatabaseInfo = "db/classicrealmd.sqlite"
 SQLite.DownloadAddress = ""
 LogsDir = ""
 MaxPingTime = 30

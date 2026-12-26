@@ -49,7 +49,8 @@ namespace
         if (databaseInfo.find(';') != std::string::npos)
             return {};
 
-        return std::filesystem::path(std::u8string(databaseInfo.begin(), databaseInfo.end()));
+        std::string const file = DatabaseMysqlOrSqlite::FindFile(databaseInfo);
+        return std::filesystem::path(std::u8string(file.begin(), file.end()));
 #endif
     }
 
@@ -123,12 +124,22 @@ namespace
         };
     }
 
-    bool PrepareRows(cm::content::Options options, char const* versionTable, bool useLog)
+    // Before the first database is made, for who wanted something else
+    void SayForMySQL(cm::content::Options const& options, char const* program)
+    {
+        std::error_code error;
+        if (!std::filesystem::exists(options.database, error))
+            options.say(cm::content::Level::info, std::string("The databases are files of SQLite. To use MySQL or MariaDB instead: ") + program + " --settings LoginDatabaseInfo");
+    }
+
+    bool PrepareRows(cm::content::Options options, char const* versionTable, char const* program, bool useLog)
     {
         if (options.database.empty())
             return true;
 
         AddSpeech(options, useLog);
+        if (program)
+            SayForMySQL(options, program);
         options.version_table = versionTable;
         options.keep_rows = true;
         auto const result = cm::content::prepare(options);
@@ -217,17 +228,27 @@ std::string WorldContent::SetChangeActive(std::string const& name, bool active)
 
 bool DatabaseContent::PrepareAccounts(bool useLog)
 {
-    return PrepareRows(BaseOptions("LoginDatabaseInfo", "realmd", REVISION_DB_REALMD), "realmd_db_version", useLog);
+    cm::content::Options options = BaseOptions("LoginDatabaseInfo", "realmd", REVISION_DB_REALMD);
+    options.kind = "accounts";                              // for people
+    AddSpeech(options, useLog);
+    std::error_code error;
+    bool const isNew = !options.database.empty() && !std::filesystem::exists(options.database, error);
+    if (!PrepareRows(options, "realmd_db_version", "realmd", useLog))
+        return false;
+
+    if (isNew)
+        options.say(cm::content::Level::info, "Now start mangosd, and create your account in its window: account create <name> <password>");
+    return true;
 }
 
 bool DatabaseContent::PrepareCharacters(bool useLog)
 {
-    return PrepareRows(BaseOptions("CharacterDatabaseInfo", "characters", REVISION_DB_CHARACTERS), "character_db_version", useLog);
+    return PrepareRows(BaseOptions("CharacterDatabaseInfo", "characters", REVISION_DB_CHARACTERS), "character_db_version", "mangosd", useLog);
 }
 
 bool DatabaseContent::PrepareLogs(bool useLog)
 {
-    return PrepareRows(BaseOptions("LogsDatabaseInfo", "logs", REVISION_DB_LOGS), "logs_db_version", useLog);
+    return PrepareRows(BaseOptions("LogsDatabaseInfo", "logs", REVISION_DB_LOGS), "logs_db_version", nullptr, useLog);
 }
 
 bool DatabaseContent::AreAccountsReady(bool useLog)

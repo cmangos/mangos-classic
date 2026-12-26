@@ -21,8 +21,11 @@
 #include "DatabaseMysqlOrSqlite.h"
 #include "DatabaseMysql.h"
 #include "DatabaseSqlite.h"
+#include "Config/Config.h"
 
+#include <cm/paths/Paths.h>
 #include <cstring>
+#include <filesystem>
 
 DatabaseMysqlOrSqlite::~DatabaseMysqlOrSqlite()
 {
@@ -32,7 +35,23 @@ DatabaseMysqlOrSqlite::~DatabaseMysqlOrSqlite()
 bool DatabaseMysqlOrSqlite::Initialize(const char* infoString, int nConns)
 {
     m_sqlite = !strchr(infoString, ';');
-    return Database::Initialize(infoString, nConns);
+    return Database::Initialize(FindFile(infoString).c_str(), nConns);
+}
+
+std::string DatabaseMysqlOrSqlite::FindFile(std::string const& infoString)
+{
+    if (infoString.empty() || infoString.find(';') != std::string::npos)
+        return infoString;
+
+    // as Config::FindFile, with the text of the setting, which is UTF-8 on Windows too
+    std::filesystem::path const settings = std::filesystem::path(sConfig.GetFilename()).parent_path();
+    std::filesystem::path whole = cm::paths::find(std::filesystem::path(std::u8string(infoString.begin(), infoString.end())), settings);
+    std::error_code error;
+    if (!std::filesystem::exists(whole, error))             // to be made: beside the settings
+        whole = settings / whole;
+    whole = std::filesystem::absolute(whole, error).lexically_normal();
+    std::u8string const text = whole.u8string();
+    return error ? infoString : std::string(text.begin(), text.end());
 }
 
 SqlConnection* DatabaseMysqlOrSqlite::CreateConnection()

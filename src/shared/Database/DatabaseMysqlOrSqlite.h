@@ -33,6 +33,10 @@ class DatabaseMysqlOrSqlite : public Database
             Without any ';', the path of a file: SQLite. */
         bool Initialize(const char* infoString, int nConns = 1) override;
 
+        /*! The same setting, with the whole path of the file when it is SQLite: where Config::FindFile finds it, else beside the settings.
+            realmd and mangosd have the same one, wherever they are started. */
+        static std::string FindFile(std::string const& infoString);
+
     protected:
         SqlConnection* CreateConnection() override;
 
