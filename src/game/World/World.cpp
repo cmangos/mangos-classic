@@ -367,9 +367,10 @@ void World::LoadConfigSettings(bool reload)
     {
         if (!sConfig.Reload())
         {
-            sLog.outError("World settings reload fail: can't read settings from %s.", sConfig.GetFilename().c_str());
+            sLog.outError("World settings reload fail: %s", sConfig.GetError().c_str());
             return;
         }
+        sConfig.LogOrigin();
     }
 
     ///- Read the version of the configuration file and warn the user in case of emptiness or mismatch

@@ -214,7 +214,7 @@ target_include_directories(${LIBRARY_NAME}
 )
 
 target_link_libraries(${LIBRARY_NAME} PUBLIC cmangos-compile-option-interface)
-target_link_libraries(${LIBRARY_NAME} PRIVATE cm::log PUBLIC cm::net cm::paths)
+target_link_libraries(${LIBRARY_NAME} PRIVATE cm::log PUBLIC cm::config cm::net cm::paths)
 
 if(UNIX)
   target_link_libraries(${LIBRARY_NAME}
@@ -236,9 +236,8 @@ endif()
 if(POSTGRESQL AND POSTGRESQL_FOUND)
   target_include_directories(${LIBRARY_NAME} PUBLIC ${PostgreSQL_INCLUDE_DIRS})
   target_link_libraries(${LIBRARY_NAME} PUBLIC ${PostgreSQL_LIBRARIES})
-elseif(TARGET cmangos-sqlite)
-  target_link_libraries(${LIBRARY_NAME} PUBLIC cmangos-sqlite)
 endif()
+target_link_libraries(${LIBRARY_NAME} PUBLIC cmangos-sqlite)
 
 if (WIN32)
   # Copy the provided dlls to the dev folder, by a target of its own: as a build step of this library, everything that uses

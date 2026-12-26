@@ -668,6 +668,9 @@ class ChatHandler
 
         bool HandleHelpCommand(char* args);
         bool HandleCommandsCommand(char* args);
+        bool HandleConfigListCommand(char* args);
+        bool HandleConfigSetCommand(char* args);
+        bool HandleConfigShowCommand(char* args);
         bool HandleStartCommand(char* args);
         bool HandleDismountCommand(char* args);
         bool HandleSaveCommand(char* args);

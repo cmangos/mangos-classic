@@ -43,6 +43,9 @@ add_executable(${EXECUTABLE_NAME}
   ${EXECUTABLE_SRCS}
 )
 
+# The settings of a new server, and their explanations
+cm_embed_text(${EXECUTABLE_NAME} ConfigDocumentation "${CMAKE_CURRENT_SOURCE_DIR}/realmd.conf.dist.in")
+
 target_link_libraries(${EXECUTABLE_NAME}
   shared
   cmangos-compile-option-interface

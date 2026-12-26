@@ -16,15 +16,15 @@
 # Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
 
-# Provides cm::log, cm::net and cm::paths: https://github.com/cmangos/cm_base, with what it needs (spdlog).
+# Provides cm::config, cm::log, cm::net and cm::paths: https://github.com/cmangos/cm_base, with what it needs (spdlog).
 #
 # A folder cm_base beside the one of the core is used by itself: clone it there to change it, it is then in the same solution
 # or project as the servers. USE_LOCAL_CM_BASE=OFF ignores it. FETCHCONTENT_SOURCE_DIR_CM_BASE gives a folder elsewhere.
 # Without either, it is downloaded in the build folder.
 
 # The version of this core: a commit of cm_base, and the checksum of its archive
-set(CM_BASE_VERSION 908315efefe77a958453d5b1eb2827a160d5130f)
-set(CM_BASE_SHA256 dc2f4a41f91439630333c0c6f2a77eb99a77ee79bed93fd1dcaffec197467fb8)
+set(CM_BASE_VERSION 31c6f0c91e22daca0c47bca87d402c3b17b3c7d7)
+set(CM_BASE_SHA256 1114e6e103eb15c6d332449f57a9ad040135d1ac6b2812d1ad5d7bf6bb0f23fe)
 
 option(USE_LOCAL_CM_BASE "Use the folder cm_base beside this one, when there is one" ON)
 
@@ -42,8 +42,9 @@ else()
 endif()
 
 set(CM_TESTS OFF CACHE BOOL "Build the tests of cm_base" FORCE)
-set(CM_BASE_PARTS log net paths CACHE STRING "Parts of cm_base to build" FORCE)
+set(CM_BASE_PARTS config log net paths CACHE STRING "Parts of cm_base to build" FORCE)
 set(CM_BOOST_TARGET cmangos-boost CACHE STRING "The Boost of the core" FORCE)
+set(CM_SQLITE_TARGET cmangos-sqlite CACHE STRING "The SQLite of the core" FORCE)
 
 if(CM_BASE_USED)
   FetchContent_Declare(cm_base SOURCE_DIR "${CM_BASE_USED}")

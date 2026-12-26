@@ -19,30 +19,101 @@
 #include "Config.h"
 #include "Policies/Singleton.h"
 #include "Util/Util.h"
-#include <mutex>
-
-#include <boost/algorithm/string.hpp>
 
 #include <cm/paths/Paths.h>
 
-#include <unordered_map>
-#include <string>
-#include <filesystem>
-#include <fstream>
-#include <cstdlib>
-#include <optional>
 #include <algorithm>
+#include <filesystem>
+#include <iostream>
+#include <sstream>
 
 INSTANTIATE_SINGLETON_1(Config);
 
-std::optional<std::string> EnvVarForIniKey(std::string const&, std::string const&);
+bool Config::Done(cm::expected<void, std::string> const& result)
+{
+    m_error = result ? std::string() : result.error();
+    m_filename = m_settings.file().string();
+    return result.has_value();
+}
 
 bool Config::SetSource(const std::string& file, const std::string& envVarPrefix)
 {
-    m_filename = FindFile(file);
-    m_envVarPrefix = envVarPrefix;
+    cm::config::Options options;
+    options.file = FindFile(file);
+    options.environment = envVarPrefix;
+    return Done(m_settings.open(std::move(options)));
+}
 
-    return Reload();
+namespace
+{
+    // Long enough for somebody who is there, and a server that starts by itself does not wait for ever
+    cm::config::Ask const AskInTerminal = cm::config::ask_in_terminal(std::chrono::seconds(30));
+
+    // "hostname;port;username;password;database" without the password
+    std::string HidePassword(std::string const& /*name*/, std::string const& value)
+    {
+        if (std::count(value.begin(), value.end(), ';') != 4)
+            return value;
+
+        size_t begin = 0;
+        for (int i = 0; i < 3; ++i)
+            begin = value.find(';', begin) + 1;
+        return value.substr(0, begin) + "***" + value.substr(value.find(';', begin));
+    }
+}
+
+bool Config::SetServerSource(const std::string& file, bool asked, const std::string& database, const std::string& envVarPrefix, std::string_view documentation, bool start)
+{
+    cm::config::Options options;
+    options.file = file;
+    options.asked = asked;
+    options.database = database;
+    options.environment = envVarPrefix;
+    options.documentation = documentation;
+    options.version_name = "ConfVersion";
+    options.shown = HidePassword;
+    return Done(start ? m_settings.start(std::move(options), AskInTerminal) : m_settings.open(std::move(options)));
+}
+
+bool Config::Reload()
+{
+    return Done(m_settings.reload());
+}
+
+bool Config::RunCommands(std::vector<std::string> const& changes, std::string const* listed, bool show) const
+{
+    bool const done = m_settings.run(changes, listed, std::cout);
+    if (show)
+    {
+        std::cout << m_settings.show();
+    }
+    return done;
+}
+
+bool Config::RunReset() const
+{
+    if (AskInTerminal("All the settings of this file are about to take their default values:\n\n  " + m_settings.database().string()
+                      + "\n\nThe addresses of the databases too. The present settings are kept in a copy.\n\nWhat do you want to do?", { "Set the default values", "Cancel" }, 1) != 0u)
+    {
+        std::cout << "Nothing is changed." << std::endl;
+        return false;
+    }
+
+    auto const done = m_settings.reset();
+    std::cout << (done ? *done : done.error()) << std::endl;
+    return done.has_value();
+}
+
+void Config::LogOrigin() const
+{
+    std::istringstream lines(m_settings.describe_origin());
+    for (std::string line; std::getline(lines, line);)
+    {
+        if (m_settings.copy_error().empty())
+            sLog.outString("%s", line.c_str());
+        else
+            sLog.outError("%s", line.c_str());
+    }
 }
 
 std::string Config::FindFile(std::string const& name)
@@ -58,76 +129,14 @@ std::string Config::FindFile(std::string const& name)
     }
 }
 
-bool Config::Reload()
-{
-    std::ifstream in(m_filename, std::ifstream::in);
-
-    if (in.fail())
-        return false;
-
-    std::unordered_map<std::string, std::string> newEntries;
-    std::lock_guard<std::mutex> guard(m_configLock);
-
-    do
-    {
-        std::string line;
-        std::getline(in, line);
-
-        boost::algorithm::trim_left(line);
-
-        if (!line.length())
-            continue;
-
-        if (line[0] == '#' || line[0] == '[')
-            continue;
-
-        auto const equals = line.find('=');
-        if (equals == std::string::npos)
-            return false;
-
-        auto const trimmedEntry = boost::algorithm::trim_copy(line.substr(0, equals));
-        auto const entry = boost::algorithm::to_lower_copy(trimmedEntry);
-        auto value = boost::algorithm::trim_copy_if(boost::algorithm::trim_copy(line.substr(equals + 1)), boost::algorithm::is_any_of("\""));
-
-        std::optional<std::string> envValue = EnvVarForIniKey(m_envVarPrefix, trimmedEntry);
-        if (envValue)
-            value = *envValue;
-        
-        newEntries[entry] = value;
-    }
-    while (in.good());
-
-    m_entries = std::move(newEntries);
-
-    return true;
-}
-
 bool Config::IsSet(const std::string& name) const
 {
-    auto const nameLower = boost::algorithm::to_lower_copy(name);
-    return m_entries.find(nameLower) != m_entries.cend();
+    return m_settings.is_set(name);
 }
 
 const std::string Config::GetStringDefault(const std::string& name, const std::string& def) const
 {
-    auto const nameLower = boost::algorithm::to_lower_copy(name);
-
-    auto const entry = m_entries.find(nameLower);
-    
-    if (entry == m_entries.cend())
-    {
-        std::optional<std::string> envVar = EnvVarForIniKey(m_envVarPrefix, name);
-        if (envVar)
-        {
-            sLog.outString("Missing key '%s' in config file '%s', recovered with environment '%s' value.", name.c_str(), m_filename.c_str(), envVar->c_str());
-
-            return *envVar;
-        }
-
-        return def;
-    }
-
-    return entry->second;
+    return m_settings.find(name).value_or(def);
 }
 
 bool Config::GetBoolDefault(const std::string& name, bool def) const
@@ -152,16 +161,4 @@ float Config::GetFloatDefault(const std::string& name, float def) const
     auto const value = GetStringDefault(name, std::to_string(def));
 
     return std::stof(value);
-}
-
-std::optional<std::string> EnvVarForIniKey(std::string const& prefix, std::string const& key)
-{
-    std::string escapedKey = key;
-    std::replace(escapedKey.begin(), escapedKey.end(), '.', '_');
-    std::string envKey = prefix + escapedKey;
-    char* val = std::getenv(envKey.c_str());
-    if (!val)
-        return {};
-
-    return std::string(val);
 }
