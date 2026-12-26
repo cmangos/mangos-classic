@@ -134,7 +134,7 @@ jobs:
           echo "PB_AB_ARCH_NAME=${projectNames}-with-playerbot-ahbot-${shortSHA}.zip" >> $GITHUB_ENV
 
       - name: Notify
-        uses: rjstone/discord-webhook-notify@v2.3.1
+        uses: rjstone/discord-webhook-notify@v2.3.2
         with:
           severity: info
           description: |
@@ -169,7 +169,7 @@ jobs:
           echo "GIT_SHORT_SHA=`echo ${GITHUB_SHA} | cut -c1-8`" >> $GITHUB_ENV
 
       - name: Notify
-        uses: rjstone/discord-webhook-notify@v2.3.1
+        uses: rjstone/discord-webhook-notify@v2.3.2
         with:
           severity: error
           description: |
