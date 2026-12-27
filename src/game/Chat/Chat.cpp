@@ -76,19 +76,51 @@ ChatCommand* ChatHandler::getCommandTable()
         { nullptr,          0,                  false, nullptr,                                        "", nullptr }
     };
 
+    // The help of the commands of the console that have no line in the table `command`
+    static char const configHelp[] =
+        "Syntax: config list | config set | config show\n\n"
+        "Read and change the settings of the server and of its modules. They are in local databases, there is no file to edit.\n\n"
+        "Example: config list Rate.XP\n"
+        "         config set Rate.XP.Kill 2\n"
+        "         reload config\n";
+    static char const configListHelp[] =
+        "Syntax: config list [$text]\n\n"
+        "Show the settings that have this text in their name, with their value and what they do. Without it, show all of them.\n"
+        "The name of a module (anticheat, ahbot, aiplayerbot) shows its settings.\n";
+    static char const configSetHelp[] =
+        "Syntax: config set $name $value\n\n"
+        "Change a setting. Most of those of the server are used after the command: reload config. The others are used when the\n"
+        "server starts again.\n";
+    static char const configShowHelp[] =
+        "Syntax: config show\n\n"
+        "Show where the settings come from, and those that were changed.\n";
+    static char const customHelp[] =
+        "Syntax: custom list | custom off | custom on\n\n"
+        "Your own changes of the world: a .sql file for each one, in the folder custom/world beside the database of the world.\n"
+        "Only for a world in SQLite.\n";
+    static char const customListHelp[] =
+        "Syntax: custom list\n\n"
+        "Show your changes of the world: their name, on or off, and why a change could not be made.\n";
+    static char const customOffHelp[] =
+        "Syntax: custom off $name\n\n"
+        "Take one of your changes out of the world, when the server starts again. Its name is the one that custom list shows.\n";
+    static char const customOnHelp[] =
+        "Syntax: custom on $name\n\n"
+        "Make one of your changes that was off again, when the server starts again.\n";
+
     static ChatCommand configCommandTable[] =
     {
-        { "list",           SEC_CONSOLE,        true,  &ChatHandler::HandleConfigListCommand,          "", nullptr },
-        { "set",            SEC_CONSOLE,        true,  &ChatHandler::HandleConfigSetCommand,           "", nullptr },
-        { "show",           SEC_CONSOLE,        true,  &ChatHandler::HandleConfigShowCommand,          "", nullptr },
+        { "list",           SEC_CONSOLE,        true,  &ChatHandler::HandleConfigListCommand,          configListHelp, nullptr },
+        { "set",            SEC_CONSOLE,        true,  &ChatHandler::HandleConfigSetCommand,           configSetHelp, nullptr },
+        { "show",           SEC_CONSOLE,        true,  &ChatHandler::HandleConfigShowCommand,          configShowHelp, nullptr },
         { nullptr,          0,                  false, nullptr,                                        "", nullptr }
     };
 
     static ChatCommand customCommandTable[] =
     {
-        { "list",           SEC_CONSOLE,        true,  &ChatHandler::HandleCustomListCommand,          "", nullptr },
-        { "off",            SEC_CONSOLE,        true,  &ChatHandler::HandleCustomOffCommand,           "", nullptr },
-        { "on",             SEC_CONSOLE,        true,  &ChatHandler::HandleCustomOnCommand,            "", nullptr },
+        { "list",           SEC_CONSOLE,        true,  &ChatHandler::HandleCustomListCommand,          customListHelp, nullptr },
+        { "off",            SEC_CONSOLE,        true,  &ChatHandler::HandleCustomOffCommand,           customOffHelp, nullptr },
+        { "on",             SEC_CONSOLE,        true,  &ChatHandler::HandleCustomOnCommand,            customOnHelp, nullptr },
         { nullptr,          0,                  false, nullptr,                                        "", nullptr }
     };
 
@@ -982,9 +1014,9 @@ ChatCommand* ChatHandler::getCommandTable()
         { "guid",           SEC_GAMEMASTER,     false, &ChatHandler::HandleGUIDCommand,                "", nullptr },
         { "help",           SEC_PLAYER,         true,  &ChatHandler::HandleHelpCommand,                "", nullptr },
         { "itemmove",       SEC_GAMEMASTER,     false, &ChatHandler::HandleItemMoveCommand,            "", nullptr },
-        { "config",         SEC_CONSOLE,        true,  nullptr,                                        "", configCommandTable   },
+        { "config",         SEC_CONSOLE,        true,  nullptr,                                        configHelp, configCommandTable },
         { "cooldown",       SEC_ADMINISTRATOR,  false, nullptr,                                        "", cooldownCommandTable },
-        { "custom",         SEC_CONSOLE,        true,  nullptr,                                        "", customCommandTable   },
+        { "custom",         SEC_CONSOLE,        true,  nullptr,                                        customHelp, customCommandTable },
         { "unlearn",        SEC_ADMINISTRATOR,  false, &ChatHandler::HandleUnLearnCommand,             "", nullptr },
         { "distance",       SEC_ADMINISTRATOR,  false, &ChatHandler::HandleGetDistanceCommand,         "", nullptr },
         { "los",            SEC_ADMINISTRATOR,  false, &ChatHandler::HandleGetLosCommand,              "", nullptr },
@@ -1462,8 +1494,13 @@ void ChatHandler::ExecuteCommand(const char* text)
         }
         case CHAT_COMMAND_UNKNOWN_SUBCOMMAND:
         {
-            SendSysMessage(LANG_NO_SUBCMD);
-            ShowHelpForCommand(command->ChildCommands, text);
+            // the name of a group of commands alone asks for its help
+            bool const available = isAvailable(*command);
+            if (*text || !available)
+                SendSysMessage(LANG_NO_SUBCMD);
+            if (available && !command->Help.empty())
+                SendSysMessage(command->Help.c_str());
+            ShowHelpForSubCommands(command->ChildCommands, command->Name);
             SetSentErrorMessage(true);
             break;
         }
@@ -1634,14 +1671,16 @@ bool ChatHandler::ShowHelpForCommand(ChatCommand* table, const char* cmd)
             break;
     }
 
-    if (command && !command->Help.empty())
+    // a group of commands is found even when it is not available
+    bool const hasHelp = command && isAvailable(*command) && !command->Help.empty();
+    if (hasHelp)
         SendSysMessage(command->Help.c_str());
 
     if (childCommands)
         if (ShowHelpForSubCommands(childCommands, showCommand ? showCommand->Name : ""))
             return true;
 
-    if (command && command->Help.empty())
+    if (command && !hasHelp)
         SendSysMessage(LANG_NO_HELP_CMD);
 
     return command || childCommands;
