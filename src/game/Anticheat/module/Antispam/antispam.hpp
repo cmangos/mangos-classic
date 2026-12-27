@@ -40,6 +40,21 @@ class Antispam : public std::enable_shared_from_this<Antispam>
 
         mutable std::mutex _mutex;
 
+        // what the analysis needs to know about the sender.  the analysis thread must not use the session or the player, which
+        // the other threads change and delete, so this is copied with each message by the thread which handles the session.
+        struct Sender
+        {
+            uint32 accountLevel = 0;        // highest level toon on the account
+            bool silenced = false;
+            std::string playerName;
+            std::string address = "<unknown>";
+            uint32 fingerprint = 0;
+            float distanceTraveled = 0.f;
+            uint32 lastMovement = 0;        // time of the last movement
+        };
+
+        Sender _sender;
+
         uint32 _whisperCount;
         uint32 _sayCount;
         uint32 _yellCount;
@@ -84,10 +99,13 @@ class Antispam : public std::enable_shared_from_this<Antispam>
         // send GM notification of flagrant spammer and silence account (when automatic silencing is enabled)
         void Silence(const char *format, ...);
 
+        // copies what the analysis needs from the session, assumes mutex is locked
+        void UpdateSender();
+
         // new message for analysis, assumes mutex is locked
         void NewMessage(const std::string &msg);
 
-        // how far have they traveled, possibly zero if there has been no recent movement
+        // how far have they traveled, possibly zero if there has been no recent movement, assumes mutex is locked
         float GetDistanceTraveled() const;
 
         // computes repetition score, assumes mutex is locked

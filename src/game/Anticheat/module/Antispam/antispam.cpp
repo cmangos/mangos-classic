@@ -26,27 +26,6 @@
 #include <cstdio>
 #include <sstream>
 
-namespace
-{
-// gets the highest level toon on a given account, for enforcing anti spam max level, or 0 if not available
-uint32 GetAccountLevel(uint32 accountId)
-{
-    if (auto const session = sWorld.FindSession(accountId))
-    {
-        auto accountLevel = session->GetAccountMaxLevel();
-
-        // slight adjustment to account level logic to account for increasing character levels in the session
-        if (auto const player = session->GetPlayer())
-            if (player->GetLevel() > accountLevel)
-                accountLevel = player->GetLevel();
-
-        return accountLevel;
-    }
-
-    return 0;
-}
-}
-
 namespace NamreebAnticheat
 {
 float Antispam::Rate() const
@@ -69,10 +48,8 @@ void Antispam::Notify(const char *format, ...)
 
     _lastNotification = WorldTimer::getMSTime();
 
-    auto const session = sWorld.FindSession(_account);
-
     // do not log or notify GMs if the account is already silenced
-    if (!!session && sAntispamMgr.IsSilenced(session))
+    if (_sender.silenced)
         return;
 
     char buffer[1024];
@@ -85,8 +62,8 @@ void Antispam::Notify(const char *format, ...)
 
     message << "Possible spammer.  Account: " << _account;
 
-    if (!!session)
-        message << " Player: " << session->GetPlayerName();
+    if (!_sender.playerName.empty())
+        message << " Player: " << _sender.playerName;
 
     message << ".  " << buffer << "\nMost blacklisted messages:";
 
@@ -109,20 +86,8 @@ void Antispam::Notify(const char *format, ...)
     ins.addUInt32(realmID);
     ins.addUInt32(_account);
 
-    if (!!session)
-    {
-        ins.addString(session->GetRemoteAddress());
-
-        if (auto const anticheat = dynamic_cast<const SessionAnticheat *>(session->GetAnticheat()))
-            ins.addUInt32(anticheat->GetFingerprint());
-        else
-            ins.addUInt32(0);
-    }
-    else
-    {
-        ins.addString("<unknown>");
-        ins.addUInt32(0);
-    }
+    ins.addString(_sender.address);
+    ins.addUInt32(_sender.fingerprint);
 
     ins.addString(message.str());
 
@@ -137,10 +102,8 @@ void Antispam::Notify(const char *format, ...)
 
 void Antispam::Silence(const char *format, ...)
 {
-    auto const session = sWorld.FindSession(_account);
-
     // do not log or notify GMs if the account is already silenced
-    if (!!session && sAntispamMgr.IsSilenced(session))
+    if (_sender.silenced)
         return;
 
     char buffer[1024];
@@ -153,12 +116,17 @@ void Antispam::Silence(const char *format, ...)
 
     message << "Flagrant spammer.  Account: " << _account;
 
-    if (!!session)
-        message << " Player: " << session->GetPlayerName();
+    if (!_sender.playerName.empty())
+        message << " Player: " << _sender.playerName;
 
     if (sAnticheatConfig.EnableAntispamSilence())
     {
-        sAntispamMgr.Silence(_account);
+        // the session belongs to the world thread
+        sWorld.GetMessager().AddMessage([account = _account](World* /*world*/)
+        {
+            sAntispamMgr.Silence(account);
+        });
+        _sender.silenced = true;
         message << " (silenced)";
     }
 
@@ -183,20 +151,8 @@ void Antispam::Silence(const char *format, ...)
     ins.addUInt32(realmID);
     ins.addUInt32(_account);
 
-    if (!!session)
-    {
-        ins.addString(session->GetRemoteAddress());
-
-        if (auto const anticheat = dynamic_cast<const SessionAnticheat *>(session->GetAnticheat()))
-            ins.addUInt32(anticheat->GetFingerprint());
-        else
-            ins.addUInt32(0);
-    }
-    else
-    {
-        ins.addString("<unknown>");
-        ins.addUInt32(0);
-    }
+    ins.addString(_sender.address);
+    ins.addUInt32(_sender.fingerprint);
 
     ins.addString(message.str());
 
@@ -338,8 +294,40 @@ void Antispam::PartyInvite(const ObjectGuid& to)
     _partyInviteTargets.insert(to);
 }
 
+void Antispam::UpdateSender()
+{
+    auto const session = sWorld.FindSession(_account);
+
+    if (!session)
+        return;
+
+    _sender.accountLevel = session->GetAccountMaxLevel();
+    _sender.silenced = sAntispamMgr.IsSilenced(session);
+    _sender.playerName = session->GetPlayerName();
+    _sender.address = session->GetRemoteAddress();
+
+    auto const anticheat = dynamic_cast<const SessionAnticheat *>(session->GetAnticheat());
+
+    _sender.fingerprint = anticheat ? anticheat->GetFingerprint() : 0;
+    _sender.distanceTraveled = 0.f;
+
+    if (auto const player = session->GetPlayer())
+    {
+        // slight adjustment to account level logic to account for increasing character levels in the session
+        if (player->GetLevel() > _sender.accountLevel)
+            _sender.accountLevel = player->GetLevel();
+
+        _sender.lastMovement = player->m_movementInfo.ctime;
+
+        if (anticheat)
+            _sender.distanceTraveled = anticheat->GetDistanceTraveled();
+    }
+}
+
 void Antispam::NewMessage(const std::string &msg)
 {
+    UpdateSender();
+
     _pendingMessages.push_back(msg);
 
     sAntispamMgr.ScheduleAnalysis(shared_from_this());
@@ -347,28 +335,12 @@ void Antispam::NewMessage(const std::string &msg)
 
 float Antispam::GetDistanceTraveled() const
 {
-    auto const session = sWorld.FindSession(_account);
-
-    if (!session)
-        return 0.f;
-
-    auto const player = session->GetPlayer();
-
-    if (!player)
-        return 0.f;
-
     auto const movementTimeout = sAnticheatConfig.GetAntispamRepetitionMovementTimeout() * IN_MILLISECONDS;
-    auto const lastMovement = WorldTimer::getMSTime() - player->m_movementInfo.ctime;
 
-    if (lastMovement > movementTimeout)
+    if (WorldTimer::getMSTime() - _sender.lastMovement > movementTimeout)
         return 0.f;
 
-    auto const anticheat = dynamic_cast<const NamreebAnticheat::SessionAnticheat *>(session->GetAnticheat());
-
-    if (!anticheat)
-        return 0.f;
-
-    return anticheat->GetDistanceTraveled();
+    return _sender.distanceTraveled;
 }
 
 uint32 Antispam::RepetitionScore() const
@@ -413,11 +385,11 @@ uint32 Antispam::RepetitionScore() const
 
 void Antispam::Analyze()
 {
-    // are they too high level to care about them?
-    if (GetAccountLevel(_account) > sAnticheatConfig.GetAntispamMaxLevel())
-        return;
-
     std::lock_guard<std::mutex> guard(_mutex);
+
+    // are they too high level to care about them?
+    if (_sender.accountLevel > sAnticheatConfig.GetAntispamMaxLevel())
+        return;
 
     // empty pending queue so we can halt at anytime without having to clean it up
     std::vector<std::string> messages = std::move(_pendingMessages);
