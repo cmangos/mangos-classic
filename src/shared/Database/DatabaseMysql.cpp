@@ -228,6 +228,15 @@ class MySQLClient
             return error;
         }
 
+        // Why the connection was not made
+        std::string GetConnectError() const
+        {
+            // the two errors that the greeting of an old server gives
+            if (m_error == mysql::client_errc::server_unsupported || m_error == mysql::client_errc::incomplete_message)
+                return "the server is probably too old, MySQL 5.7 or MariaDB 10.2 is needed at least (" + GetError() + ")";
+            return GetError();
+        }
+
         // Nothing is saved on the way out: no destructor and no exit handler runs
         [[noreturn]] void Stop(char const* reason) const
         {
@@ -441,7 +450,7 @@ bool MySQLConnection::Initialize(const char* infoString)
         });
 #endif
         if (!connected)
-            error = client->GetError();
+            error = client->GetConnectError();
         else
             m_client = std::move(client);
 #else
@@ -469,7 +478,7 @@ bool MySQLConnection::Initialize(const char* infoString)
             return ec;
         });
         if (!connected)
-            error = client->GetError();
+            error = client->GetConnectError();
         else
             m_client = std::move(client);
     }
