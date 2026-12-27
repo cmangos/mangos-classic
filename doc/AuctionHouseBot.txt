@@ -9,8 +9,10 @@ mail from the AH or get returned mail.
 ~~HOW TO CONFIGURE~~
 ===============================================================================
 
-You must copy config file template as ahbot.conf from src/game/AuctionHouseBot/ahbot.conf.dist.in
-to directory wher use store mangosd.conf file, and modify values to appropriate for you state.
-Read ahbot.conf option descriptions for details.
+Its settings are in ahbot.db, made beside mangosd.db when the server starts. The bot is off by default. To turn it on:
 
-Note: But default AHBot disabled by provided config options values
+    mangosd --set AuctionHouseBot.Chance.Sell=10 --set AuctionHouseBot.Chance.Buy=10
+
+"mangosd --settings ahbot" lists them all. In the console of the server: "config list ahbot", "config set <name> <value>", then
+"ahbot reload". An ahbot.conf that is already there is imported, then renamed ahbot.conf.old.
+They are explained in src/game/AuctionHouseBot/ahbot.conf.dist.in.

@@ -80,26 +80,8 @@ if(WIN32)
   set_target_properties(${EXECUTABLE_NAME} PROPERTIES VS_DEBUGGER_WORKING_DIRECTORY "${DEV_BIN_DIR}")
   set_target_properties(${EXECUTABLE_NAME} PROPERTIES PROJECT_LABEL "WorldServer")
 
-  # Add the conf files of the modules to dev folder
-  add_custom_command(TARGET ${EXECUTABLE_NAME} POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different \"${CMAKE_SOURCE_DIR}/src/game/Anticheat/module/anticheat.conf.dist.in\" \"$<TARGET_FILE_DIR:${EXECUTABLE_NAME}>/anticheat.conf.dist\")
-
   add_custom_command(TARGET ${EXECUTABLE_NAME} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/src/game/Anticheat/module/warden_modules/ $<TARGET_FILE_DIR:${EXECUTABLE_NAME}>/warden_modules)
-
-  if(BUILD_PLAYERBOTS)
-    add_custom_command(TARGET ${EXECUTABLE_NAME} POST_BUILD
-	  COMMAND ${CMAKE_COMMAND} -E copy_if_different \"${CMAKE_SOURCE_DIR}/src/modules/PlayerBots/playerbot/aiplayerbot.conf.dist.in\" \"$<TARGET_FILE_DIR:${EXECUTABLE_NAME}>/aiplayerbot.conf.dist\")
-  endif()
-
-  if(BUILD_AHBOT)
-    add_custom_command(TARGET ${EXECUTABLE_NAME} POST_BUILD
-	  COMMAND ${CMAKE_COMMAND} -E copy_if_different \"${CMAKE_SOURCE_DIR}/src/game/AuctionHouseBot/ahbot.conf.dist.in\" \"$<TARGET_FILE_DIR:${EXECUTABLE_NAME}>/ahbot.conf.dist\")
-  elseif(BUILD_PLAYERBOTS)
-    # Without BUILD_AHBOT, the playerbots module provides its own AhBot
-    add_custom_command(TARGET ${EXECUTABLE_NAME} POST_BUILD
-	  COMMAND ${CMAKE_COMMAND} -E copy_if_different \"${CMAKE_SOURCE_DIR}/src/modules/PlayerBots/ahbot/ahbot.conf.dist.in\" \"$<TARGET_FILE_DIR:${EXECUTABLE_NAME}>/ahbot.conf.dist\")
-  endif()
 endif()
 
 set(EXECUTABLE_LINK_FLAGS "")
@@ -124,19 +106,22 @@ install(TARGETS ${EXECUTABLE_NAME} DESTINATION ${BIN_DIR})
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/mangosd.conf.dist.in ${CMAKE_CURRENT_BINARY_DIR}/mangosd.conf.dist)
 cm_embed_text(${EXECUTABLE_NAME} ConfigDocumentation "${CMAKE_CURRENT_BINARY_DIR}/mangosd.conf.dist")
 
+# Those of the modules: the same
+cm_embed_text(${EXECUTABLE_NAME} AnticheatDocumentation "${CMAKE_SOURCE_DIR}/src/game/Anticheat/module/anticheat.conf.dist.in")
 if (BUILD_AHBOT)
-  configure_file(${CMAKE_SOURCE_DIR}/src/game/AuctionHouseBot/ahbot.conf.dist.in ${CMAKE_CURRENT_BINARY_DIR}/ahbot.conf.dist)
-  install(FILES ${CMAKE_CURRENT_BINARY_DIR}/ahbot.conf.dist DESTINATION ${CONF_DIR})
+  add_definitions(-DBUILD_AHBOT)
+  cm_embed_text(${EXECUTABLE_NAME} AhBotDocumentation "${CMAKE_SOURCE_DIR}/src/game/AuctionHouseBot/ahbot.conf.dist.in")
+elseif (BUILD_PLAYERBOTS)
+  # Without BUILD_AHBOT, the playerbots module provides its own AhBot
+  cm_embed_text(${EXECUTABLE_NAME} AhBotDocumentation "${playerbots_SOURCE_DIR}/ahbot/ahbot.conf.dist.in")
 endif()
-
-# Define ENABLE_PLAYERBOTS if need
 if (BUILD_PLAYERBOTS)
   add_definitions(-DENABLE_PLAYERBOTS)
+  cm_embed_text(${EXECUTABLE_NAME} PlayerbotDocumentation "${playerbots_SOURCE_DIR}/playerbot/aiplayerbot.conf.dist.in")
 endif()
 
 if(MSVC)
   install(FILES $<TARGET_PDB_FILE:${EXECUTABLE_NAME}> DESTINATION ${BIN_DIR} CONFIGURATIONS Debug)
 endif()
 
-install(FILES ${CMAKE_SOURCE_DIR}/src/game/Anticheat/module/anticheat.conf.dist.in DESTINATION ${CONF_DIR} RENAME anticheat.conf.dist)
 install(DIRECTORY ${CMAKE_SOURCE_DIR}/src/game/Anticheat/module/warden_modules DESTINATION ${BIN_DIR})

@@ -9,6 +9,7 @@
 #include "config.hpp"
 
 #include "Policies/Singleton.h"
+#include "SystemConfig.h"
 #include "World/World.h"
 #include "Entities/Player.h"
 #include "Server/WorldSession.h"
@@ -233,8 +234,8 @@ namespace NamreebAnticheat
 {
 void AnticheatLib::Reload()
 {
-    if (!sAnticheatConfig.SetSource(_LIB_ANTICHEAT_CONFIG, "Anticheat_"))
-        sLog.outError("[Anticheat] Could not find configuration file %s.", _LIB_ANTICHEAT_CONFIG);
+    if (!sAnticheatConfig.SetSource(_ANTICHEAT_CONFIG, "Anticheat_"))
+        sLog.outError("[Anticheat] Its settings cannot be read: %s", sAnticheatConfig.GetError().c_str());
 
     // the configuration setting must be loaded before the database data because the current config settings
     // will affect how the database data is interpreted (i.e. normalization of antispam blacklist entries)

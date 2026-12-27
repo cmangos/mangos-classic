@@ -47,10 +47,9 @@ void AuctionHouseBot::Initialize()
         // set buy/sell chance to 0, this prevents Update() from accessing uninitialized variables
         m_chanceBuy = 0;
         m_chanceSell = 0;
-        sLog.outString("AHBot is disabled. Unable to open configuration file(%s).", m_configFileName.c_str());
+        sLog.outString("AHBot is disabled. Its settings cannot be read: %s", m_ahBotCfg.GetError().c_str());
         return;
     }
-    sLog.outString("AHBot using configuration file %s", m_ahBotCfg.GetFilename().c_str());
 
     m_chanceSell = GetMinMaxConfig("AuctionHouseBot.Chance.Sell", 0, 100, 10);
     m_chanceBuy = GetMinMaxConfig("AuctionHouseBot.Chance.Buy", 0, 100, 10);

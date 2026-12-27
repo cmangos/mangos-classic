@@ -260,7 +260,7 @@ endif()
 
 if(BUILD_DEPRECATED_PLAYERBOT)
   message(FATAL_ERROR "BUILD_DEPRECATED_PLAYERBOT is no longer available: the old built-in playerbot has been removed.\n"
-    "Build the playerbots module instead (-DBUILD_PLAYERBOTS=ON) and set AiPlayerbot.PartyBotOnly = 1 in aiplayerbot.conf "
+    "Build the playerbots module instead (-DBUILD_PLAYERBOTS=ON) and set AiPlayerbot.PartyBotOnly to 1 (mangosd --set AiPlayerbot.PartyBotOnly=1) "
     "to keep only player-controlled party bots (see docs/OldPartyBot.md in the module).\n"
     "Configure again with -DBUILD_DEPRECATED_PLAYERBOT=OFF to go on.")
 endif()
