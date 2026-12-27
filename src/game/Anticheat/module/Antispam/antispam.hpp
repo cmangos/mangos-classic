@@ -99,14 +99,14 @@ class Antispam : public std::enable_shared_from_this<Antispam>
         // send GM notification of flagrant spammer and silence account (when automatic silencing is enabled)
         void Silence(const char *format, ...);
 
-        // copies what the analysis needs from the session, assumes mutex is locked
-        void UpdateSender();
+        // copies the sender data from the session, must be called by the thread which handles the session
+        void UpdateSender(Sender &sender) const;
 
         // new message for analysis, assumes mutex is locked
         void NewMessage(const std::string &msg);
 
-        // how far have they traveled, possibly zero if there has been no recent movement, assumes mutex is locked
-        float GetDistanceTraveled() const;
+        // how far have they traveled, possibly zero if there has been no recent movement
+        float GetDistanceTraveled(const Sender &sender) const;
 
         // computes repetition score, assumes mutex is locked
         uint32 RepetitionScore() const;
