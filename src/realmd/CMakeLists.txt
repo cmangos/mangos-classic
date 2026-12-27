@@ -43,8 +43,9 @@ add_executable(${EXECUTABLE_NAME}
   ${EXECUTABLE_SRCS}
 )
 
-# The settings of a new server, and their explanations: inside the program, not installed
+# The settings of a new server, and their explanations: inside the program
 cm_embed_text(${EXECUTABLE_NAME} ConfigDocumentation "${CMAKE_CURRENT_SOURCE_DIR}/realmd.conf.dist.in")
+install_conf_dist(${EXECUTABLE_NAME} realmd "${CMAKE_CURRENT_SOURCE_DIR}/realmd.conf.dist.in")
 
 target_link_libraries(${EXECUTABLE_NAME}
   shared

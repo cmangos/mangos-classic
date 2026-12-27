@@ -50,6 +50,37 @@ else()
   endif()
 endif()
 
+# Installs <file> as <name>.conf.dist, for those who still write their settings in a file. On Windows it is also copied beside
+# the program that is built.
+function(install_conf_dist target name file)
+  if(name STREQUAL "realmd")
+    set(program realmd)
+  else()
+    set(program mangosd)
+  endif()
+
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${file}")
+  file(READ "${file}" text)
+  set(dist "${CMAKE_CURRENT_BINARY_DIR}/dist/${name}.conf.dist")
+  file(WRITE "${dist}" "\
+###################################################################################################################
+# This file is optional: ${program} makes its settings by itself, in ${name}.db.
+#
+# To write them in a file instead, copy it to ${name}.conf and change it: at its next start, ${program} imports
+# ${name}.conf into ${name}.db and renames it ${name}.conf.old.
+#
+# To read or change one setting: ${program} --settings <name>, ${program} --set <name>=<value>
+###################################################################################################################
+
+${text}")
+
+  install(FILES "${dist}" DESTINATION ${CONF_DIR})
+  if(WIN32)
+    add_custom_command(TARGET ${target} POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different "${dist}" "$<TARGET_FILE_DIR:${target}>/${name}.conf.dist" VERBATIM)
+  endif()
+endfunction()
+
 # The servers make their settings there: the folder has to exist
 if(BUILD_GAME_SERVER OR BUILD_LOGIN_SERVER)
   install(DIRECTORY DESTINATION ${CONF_DIR})

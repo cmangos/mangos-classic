@@ -102,22 +102,27 @@ if (NOT WIN32)
   install(FILES run-mangosd DESTINATION ${BIN_DIR})
 endif()
 install(TARGETS ${EXECUTABLE_NAME} DESTINATION ${BIN_DIR})
-# The settings of a new server, and their explanations: inside the program, not installed
+# The settings of a new server, and their explanations: inside the program
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/mangosd.conf.dist.in ${CMAKE_CURRENT_BINARY_DIR}/mangosd.conf.dist)
 cm_embed_text(${EXECUTABLE_NAME} ConfigDocumentation "${CMAKE_CURRENT_BINARY_DIR}/mangosd.conf.dist")
+install_conf_dist(${EXECUTABLE_NAME} mangosd "${CMAKE_CURRENT_BINARY_DIR}/mangosd.conf.dist")
 
 # Those of the modules: the same
 cm_embed_text(${EXECUTABLE_NAME} AnticheatDocumentation "${CMAKE_SOURCE_DIR}/src/game/Anticheat/module/anticheat.conf.dist.in")
+install_conf_dist(${EXECUTABLE_NAME} anticheat "${CMAKE_SOURCE_DIR}/src/game/Anticheat/module/anticheat.conf.dist.in")
 if (BUILD_AHBOT)
   add_definitions(-DBUILD_AHBOT)
   cm_embed_text(${EXECUTABLE_NAME} AhBotDocumentation "${CMAKE_SOURCE_DIR}/src/game/AuctionHouseBot/ahbot.conf.dist.in")
+  install_conf_dist(${EXECUTABLE_NAME} ahbot "${CMAKE_SOURCE_DIR}/src/game/AuctionHouseBot/ahbot.conf.dist.in")
 elseif (BUILD_PLAYERBOTS)
   # Without BUILD_AHBOT, the playerbots module provides its own AhBot
   cm_embed_text(${EXECUTABLE_NAME} AhBotDocumentation "${playerbots_SOURCE_DIR}/ahbot/ahbot.conf.dist.in")
+  install_conf_dist(${EXECUTABLE_NAME} ahbot "${playerbots_SOURCE_DIR}/ahbot/ahbot.conf.dist.in")
 endif()
 if (BUILD_PLAYERBOTS)
   add_definitions(-DENABLE_PLAYERBOTS)
   cm_embed_text(${EXECUTABLE_NAME} PlayerbotDocumentation "${playerbots_SOURCE_DIR}/playerbot/aiplayerbot.conf.dist.in")
+  install_conf_dist(${EXECUTABLE_NAME} aiplayerbot "${playerbots_SOURCE_DIR}/playerbot/aiplayerbot.conf.dist.in")
 endif()
 
 if(MSVC)
