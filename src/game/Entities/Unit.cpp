@@ -10003,10 +10003,10 @@ void Unit::SendPetAIReaction() const
     ((Player*)owner)->GetSession()->SendPacket(data);
 }
 
-void Unit::SendPetDismiss(uint32 soundId) const
+void Unit::SendPetDismiss(uint32 modelId) const
 {
     WorldPacket data(SMSG_PET_DISMISS_SOUND, 4 + 4 + 4 + 4);
-    data << soundId;
+    data << modelId; // client uses lookup inside CreatureModelDataEntry::SoundId - vanilla only
     data << GetPositionX() << GetPositionY() << GetPositionZ();
     SendMessageToSet(data, true);
 }

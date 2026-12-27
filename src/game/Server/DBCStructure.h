@@ -273,7 +273,7 @@ struct CreatureModelDataEntry
     //uint32 Unk7
     //float Unk8
     //uint32 Unk9
-    //uint32 Unk10
+    // uint32 SoundId;                                         // Used by client for dismiss sound lookup
     float CollisionWidth;
     float CollisionHeight;
     //float MountHeight;                                       // Used in calculation of unit collision data when mounted - missing in classic - backport if needed from tbc
