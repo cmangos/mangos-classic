@@ -97,6 +97,7 @@ int main(int argc, char* argv[])
     ("set", boost::program_options::value<std::vector<std::string>>(&newSettings), "change a setting, name=value, and exit")
     ("reset", "give all the settings their default values, and exit")
     ("use", boost::program_options::value<std::string>(&otherDatabase), "use this database of settings instead, made when it is not there")
+    ("help,h", "prints usage")
     ("version,v", "print version and exit")
 #ifdef _WIN32
     ("s", boost::program_options::value<std::string>(&serviceParameter), "<run, install, uninstall> service");
@@ -110,6 +111,12 @@ int main(int argc, char* argv[])
     {
         boost::program_options::store(boost::program_options::parse_command_line(argc, argv, desc), vm);
         boost::program_options::notify(vm);
+
+        if (vm.count("help"))
+        {
+            std::cout << desc << std::endl;
+            return 0;
+        }
     }
     catch (boost::program_options::error const& e)
     {
