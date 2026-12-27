@@ -94,7 +94,7 @@ endif()
 if(Boost_USE_STATIC_LIBS)
   message(STATUS "Link Boost statically : Yes (default)")
 else()
-  message(STATUS "Link Boost statically : No")
+  message(STATUS "Link Boost statically : No, only for your own Boost")
 endif()
 
 message(STATUS "Target directory for dev binaries(DEV_BINARY_DIR) = ${DEV_BINARY_DIR}")

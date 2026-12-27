@@ -139,6 +139,14 @@ if(BOOST_USER_ORIGIN)
     endif()
 
     # find_package keeps the folder it found in the cache, where it would pass for the choice of the user at the next run
+    # Windows looks for the DLLs beside the program and in PATH only
+    get_target_property(BOOST_LIBRARY_TYPE Boost::program_options TYPE)
+    if(WIN32 AND BOOST_LIBRARY_TYPE STREQUAL "SHARED_LIBRARY")
+      message(WARNING "Boost: ${BOOST_USER_ORIGIN} gives a Boost made of DLLs. The servers will not start without them: "
+        "copy the Boost DLLs beside the programs, or unset ${BOOST_USER_ORIGIN} to let the build download "
+        "Boost ${BOOST_FETCH_VERSION}, which needs no DLL.")
+    endif()
+
     if(NOT BOOST_USER_ORIGIN STREQUAL "Boost_DIR")
       unset(Boost_DIR CACHE)
     endif()
@@ -170,12 +178,10 @@ if(NOT BOOST_USER_ORIGIN)
     list(APPEND BOOST_COMPILED_LIBRARIES charconv)
   endif()
 
+  # Always static: nothing has to be found beside the programs. Boost_USE_STATIC_LIBS is for the Boost of the user.
   set(BUILD_TESTING OFF)
-  if(Boost_USE_STATIC_LIBS)
-    set(BUILD_SHARED_LIBS OFF)
-  else()
-    set(BUILD_SHARED_LIBS ON)
-  endif()
+  set(BUILD_SHARED_LIBS OFF)
+  set(Boost_USE_STATIC_LIBS ON)
 
   # Each library is built by its own CMakeLists.txt. The other libraries it names there are only headers: they all stand
   # for the common folder.
