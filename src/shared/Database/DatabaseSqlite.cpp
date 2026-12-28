@@ -17,6 +17,7 @@
  */
 
 #include "QueryResultSqlite.h"
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <ctime>
@@ -93,6 +94,13 @@ namespace
         }
         ResultText(context, text);
     }
+
+    // POW(base, exponent): SQLite only has it when it was built with its math functions
+    void Pow(sqlite3_context* context, int, sqlite3_value** values)
+    {
+        if (sqlite3_value_type(values[0]) != SQLITE_NULL && sqlite3_value_type(values[1]) != SQLITE_NULL)
+            sqlite3_result_double(context, std::pow(sqlite3_value_double(values[0]), sqlite3_value_double(values[1])));
+    }
 }
 
 bool SQLiteConnection::AddMySQLFunctions(sqlite3* sqlite)
@@ -103,7 +111,7 @@ bool SQLiteConnection::AddMySQLFunctions(sqlite3* sqlite)
     };
 
     return add("NOW", 0, Now) && add("UNIX_TIMESTAMP", 0, UnixTimestamp) && add("FROM_UNIXTIME", 1, FromUnixTime)
-        && add("CONCAT", -1, Concat);
+        && add("CONCAT", -1, Concat) && add("POW", 2, Pow);
 }
 
 bool SQLiteConnection::Initialize(const char* infoString)
