@@ -124,9 +124,10 @@ struct CorruptedSaberVisual : public SpellScript
         if (const CreatureInfo* temp = GetCreatureTemplateStore(NPC_CORRUPT_SABER))
         {
             caster->SetEntry(temp->Entry);
-            caster->SetDisplayId(Creature::ChooseDisplayId(temp));
+            uint32 const displayId = Creature::ChooseDisplayId(temp);
+            caster->SetDisplayId(displayId);
             caster->SetName(temp->Name);
-            caster->SetFloatValue(OBJECT_FIELD_SCALE_X, temp->Scale);
+            caster->SetObjectScale(GetCreatureModelScale(displayId, temp->Family, caster->GetLevel()));
         }
 
         if (Unit* owner = caster->GetOwner())

@@ -95,7 +95,6 @@ struct CreatureInfo
     uint32  DisplayId[MAX_CREATURE_MODEL];
     uint32  DisplayIdProbability[MAX_CREATURE_MODEL];
     uint32  Faction;
-    float   Scale;
     uint32  Family;                                         // enum CreatureFamily values (optional)
     uint32  CreatureType;                                   // enum CreatureType values
     uint32  InhabitType;
