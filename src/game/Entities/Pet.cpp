@@ -1215,6 +1215,19 @@ bool Pet::CreateBaseAtCreature(Creature* creature)
     return true;
 }
 
+float Pet::GetModelScale(uint32 displayId) const
+{
+    // pets of players always have the size of their family, whatever model they show
+    if (isControlled())
+    {
+        float const familyScale = GetCreatureFamilyScale(GetCreatureInfo()->Family, GetLevel());
+        if (familyScale > 0.0f)
+            return familyScale;
+    }
+
+    return Creature::GetModelScale(displayId);
+}
+
 void Pet::InitStatsForLevel(uint32 petlevel)
 {
     CreatureInfo const* cInfo = GetCreatureInfo();
@@ -1253,21 +1266,8 @@ void Pet::InitStatsForLevel(uint32 petlevel)
     {
         case HUNTER_PET:
         {
-            CreatureFamilyEntry const* cFamily = sCreatureFamilyStore.LookupEntry(cInfo->Family);
-
-            if (cFamily && cFamily->minScale > 0.0f)
-            {
-                float scale;
-                if (GetLevel() >= cFamily->maxScaleLevel)
-                    scale = cFamily->maxScale;
-                else if (GetLevel() <= cFamily->minScaleLevel)
-                    scale = cFamily->minScale;
-                else
-                    scale = cFamily->minScale + float(GetLevel() - cFamily->minScaleLevel) / cFamily->maxScaleLevel * (cFamily->maxScale - cFamily->minScale);
-
-                SetObjectScale(scale);
-                UpdateModelData();
-            }
+            UpdateObjectScale();
+            UpdateModelData();
 
             // Max level
             if (petlevel < sWorld.getConfig(CONFIG_UINT32_MAX_PLAYER_LEVEL))

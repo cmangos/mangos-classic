@@ -27,6 +27,7 @@
 
 #include "DBCfmt.h"
 
+#include <algorithm>
 #include <map>
 
 typedef std::map<uint32, uint32> AreaIDByAreaFlag;
@@ -919,6 +920,48 @@ uint32 GetCreatureModelRace(uint32 model_id)
         return 0;
     CreatureDisplayInfoExtraEntry const* extraEntry = sCreatureDisplayInfoExtraStore.LookupEntry(displayEntry->ExtendedDisplayInfoID);
     return extraEntry ? extraEntry->Race : 0;
+}
+
+float GetCreatureFamilyScale(uint32 familyId, uint32 level)
+{
+    CreatureFamilyEntry const* family = sCreatureFamilyStore.LookupEntry(familyId);
+    if (!family || family->minScale <= 0.0f)
+        return 0.0f;
+
+    if (level >= family->maxScaleLevel)
+        return family->maxScale;
+    if (level <= family->minScaleLevel)
+        return family->minScale;
+
+    float const progress = float(level - family->minScaleLevel) / float(family->maxScaleLevel - family->minScaleLevel);
+    return family->minScale + progress * (family->maxScale - family->minScale);
+}
+
+float GetCreatureModelScale(uint32 displayId, uint32 familyId /*= 0*/, uint32 level /*= 0*/)
+{
+    CreatureDisplayInfoEntry const* displayInfo = sCreatureDisplayInfoStore.LookupEntry(displayId);
+    if (!displayInfo)
+        return 1.0f;
+
+    float scale = displayInfo->scale > 0.0f ? displayInfo->scale : 1.0f;
+
+    // the family size is a lower limit, a model that is bigger by itself keeps its size
+    scale = std::max(scale, GetCreatureFamilyScale(familyId, level));
+
+    // size of the model itself
+    if (CreatureModelDataEntry const* modelData = sCreatureModelDataStore.LookupEntry(displayInfo->ModelId))
+        if (modelData->Scale > 0.0f)
+            scale *= modelData->Scale;
+
+    // NPCs that look like a playable race also have the size of that race
+    if (CreatureDisplayInfoExtraEntry const* extraInfo = sCreatureDisplayInfoExtraStore.LookupEntry(displayInfo->ExtendedDisplayInfoID))
+        if (ChrRacesEntry const* raceInfo = sChrRacesStore.LookupEntry(extraInfo->Race))
+            if (CreatureDisplayInfoEntry const* raceDisplayInfo = sCreatureDisplayInfoStore.LookupEntry(extraInfo->Gender == GENDER_FEMALE ? raceInfo->model_f : raceInfo->model_m))
+                if (raceDisplayInfo->scale > 0.0f)
+                    scale *= raceDisplayInfo->scale;
+
+    // 1.8 sniffs show that creatures are never sent smaller than 0.1, even if the DBC value is lower
+    return std::max(scale, 0.1f);
 }
 
 // script support functions
