@@ -1737,7 +1737,7 @@ void Aura::HandleAuraModShapeshift(bool apply, bool Real)
             PowerType = POWER_ENERGY;
             break;
         case FORM_TRAVEL:
-            displayId = 632;
+            displayId = 918;
             break;
         case FORM_AQUA:
             displayId = 2428;
@@ -1761,7 +1761,11 @@ void Aura::HandleAuraModShapeshift(bool apply, bool Real)
             PowerType = POWER_RAGE;
             break;
         case FORM_CREATUREBEAR:
-            displayId = 902;
+            // creatures have no race, their model tells it
+            if (GetCreatureModelRace(target->GetNativeDisplayId()) == RACE_TAUREN)
+                displayId = 2289;
+            else
+                displayId = 2281;
             break;
         case FORM_GHOSTWOLF:
             displayId = 4613;
