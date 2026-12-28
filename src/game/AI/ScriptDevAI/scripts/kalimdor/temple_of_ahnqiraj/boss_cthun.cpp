@@ -77,7 +77,7 @@ enum
     SPELL_DIGESTIVE_ACID_TELEPORT   = 26220,                // Stomach teleport spell
     SPELL_EXIT_STOMACH_EFFECT       = 26230,                // Complete the eject effect from the stomach towards a random location in the room
     SPELL_PORT_OUT_STOMACH_EFFECT   = 26648,                // used to kill players inside the stomach on evade
-    SPELL_DIGESTIVE_ACID            = 26476,                // damage spell - should be handled by the map
+    SPELL_DIGESTIVE_ACID            = 26476,                // damage spell, stacks as long as the player is in the stomach
     SPELL_EXIT_STOMACH              = 26221,                // Summon NPC 15800 that will handle the initial knockback outside the stomach through spell 26224 (EventAI)
 
     NPC_WORLD_TRIGGER               = 15384,
@@ -744,7 +744,22 @@ struct CThunMouthTentacle : public AuraScript
             if (Unit* target = aura->GetTarget())
             {
                 if (!apply)
+                {
                     target->CastSpell(nullptr, SPELL_DIGESTIVE_ACID_TELEPORT, TRIGGERED_OLD_TRIGGERED);
+
+                    // First stack of Digestive Acid, every tick adds one more.
+                    // The teleport removes the aura and can be delayed to the end of
+                    // the player's update, so cast it once the player has arrived.
+                    target->m_events.AddEvent(new UnitLambdaEvent(*target, [](Unit& unit)
+                    {
+                        ScriptedInstance* instance = static_cast<ScriptedInstance*>(unit.GetInstanceData());
+                        if (!instance || !unit.IsAlive())
+                            return;
+                        Creature* cthun = instance->GetSingleCreatureFromStorage(NPC_CTHUN);
+                        if (cthun && cthun->IsAlive() && cthun->IsInCombat())
+                            cthun->CastSpell(&unit, SPELL_DIGESTIVE_ACID, TRIGGERED_OLD_TRIGGERED);
+                    }), target->m_events.CalculateTime(2 * IN_MILLISECONDS));
+                }
             }
         }
     }
