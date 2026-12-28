@@ -784,6 +784,16 @@ GameObjectAI* GetAI_go_suppression(GameObject* go)
     return new go_ai_suppression(go);
 }
 
+// 22247 - Suppression Aura
+struct SuppressionAura : public SpellScript
+{
+    // Rogues and druids can sneak up to the devices
+    bool OnCheckTarget(const Spell* /*spell*/, Unit* target, SpellEffectIndex /*eff*/) const override
+    {
+        return !target->HasStealthAura();
+    }
+};
+
 /*###################################################
 ## Chromaggus' breaths and Nefarian tunnels selection
 ####################################################*/
@@ -841,6 +851,8 @@ void AddSC_instance_blackwing_lair()
     pNewScript->Name = "go_suppression";
     pNewScript->GetGameObjectAI = &GetAI_go_suppression;
     pNewScript->RegisterSelf();
+
+    RegisterSpellScript<SuppressionAura>("spell_suppression_aura");
 
     pNewScript = new Script;
     pNewScript->Name = "event_weekly_chromatic_selection";
