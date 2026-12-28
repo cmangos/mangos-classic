@@ -2342,13 +2342,6 @@ void Player::RemoveAllTraps()
     }
 }
 
-float Player::GetNativeScale() const
-{
-    CreatureDisplayInfoEntry const* displayInfo = sCreatureDisplayInfoStore.LookupEntry(GetNativeDisplayId());
-    CreatureModelDataEntry const* modelData = sCreatureModelDataStore.LookupEntry(displayInfo->ModelId);
-    return displayInfo->scale * modelData->Scale;
-}
-
 void Player::RewardRage(uint32 damage, bool attacker)
 {
     float addRage;

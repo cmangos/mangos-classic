@@ -10326,6 +10326,8 @@ void Unit::SetDisplayId(uint32 modelId)
 {
     SetUInt32Value(UNIT_FIELD_DISPLAYID, modelId);
 
+    // every model has its own size
+    UpdateObjectScale();
     UpdateModelData();
 
     if (Player* master = GetGroupUpdatePetMaster())
@@ -10356,9 +10358,6 @@ void Unit::RestoreDisplayId()
     // transform aura was found
     if (handledAura)
     {
-        CreatureInfo const* ci = ObjectMgr::GetCreatureTemplate(handledAura->GetModifier()->m_miscvalue);
-        if (ci && ci->Scale != 1.f)
-            SetObjectScale(ci->Scale * GetObjectScaleMod());
         SetDisplayId(handledAura->GetModifier()->m_amount);
         return;
     }
@@ -10368,22 +10367,32 @@ void Unit::RestoreDisplayId()
     {
         if (uint32 displayId = shapeshiftAura.front()->GetModifier()->m_amount) // can be zero
         {
-            SetObjectScale(GetNativeScale() * GetObjectScaleMod());
             SetDisplayId(displayId);
             return;
         }
     }
 
     // no auras found - set modelid to default
-    SetObjectScale(GetNativeScale() * GetObjectScaleMod());
     SetDisplayId(GetNativeDisplayId());
+}
+
+float Unit::GetModelScale(uint32 displayId) const
+{
+    return GetCreatureModelScale(displayId);
+}
+
+void Unit::UpdateObjectScale()
+{
+    SetObjectScale(GetModelScale(GetDisplayId()) * GetObjectScaleMod());
 }
 
 void Unit::UpdateModelData()
 {
     if (CreatureModelInfo const* modelInfo = sObjectMgr.GetCreatureModelInfo(GetDisplayId()))
     {
-        float nativeScale = GetNativeScale();
+        // creature_model_info has the values for the usual size of the model, tamed pets can be smaller
+        uint32 const displayId = GetDisplayId();
+        float nativeScale = IsCreature() ? static_cast<Creature const*>(this)->Creature::GetModelScale(displayId) : GetModelScale(displayId);
         float currentScale = GetObjectScale();
         float normalizedScale = nativeScale != 0 ? currentScale / nativeScale : 1;
         // vanilla only - values need to be relative to either DBC scale for players or DB scale for creatures
