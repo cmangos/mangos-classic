@@ -232,9 +232,11 @@ UPDATE `spell_template` SET `MaxAffectedTargets` = 1 WHERE `Id` IN (
 24150, -- Stinger Charge Primer (AQ20, Hive'Zara Stinger)
 24781, -- Dream Fog (Emerald Dragons)
 26080, -- Stinger Charge Primer (AQ40, Vekniss Stinger)
+26217, -- AQ40 - C'Thun - Summon Giant Hook Tentacles - restricted to one target
 26237, -- AQ40 - C'Thun - Summon Mouth Tentacles - restricted to one target
 26398, -- AQ40 - C'Thun - Summon Hook Tentacles - restricted to one target
 26524, -- Sand Trap (AQ20 - Kurinnaxx)
+26767, -- AQ40 - C'Thun - Summon Giant Eye Tentacles - restricted to one target
 28415, -- Summon Type A Trigger (Naxxramas, Kel'Thuzad)
 28416, -- Summon Type B Trigger (Naxxramas, Kel'Thuzad)
 28417, -- Summon Type C Trigger (Naxxramas, Kel'Thuzad)
