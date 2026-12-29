@@ -555,10 +555,22 @@ bool WorldSocket::HandleAuthSession(WorldPacket& recvPacket)
 
             // when false, the client sent invalid addon data.  kick!
             WorldPacket addonPacket; // yes its copypasted atm cos of reconnect
-            if (!anticheat->ReadAddonInfo(const_cast<WorldPacket*>(&recvPacket), addonPacket))
+            bool addonInfoRead = false;
+            try
+            {
+                addonInfoRead = anticheat->ReadAddonInfo(const_cast<WorldPacket*>(&recvPacket), addonPacket);
+            }
+            catch (ByteBufferException const&)
+            {
+                // an addon list that ends early: nothing above the session update catches this
+            }
+
+            if (!addonInfoRead)
             {
                 sLog.outBasic("WorldSocket::HandleAuthSession: Account %s (id %u) IP %s sent bad addon info.  Kicking.",
                     account.c_str(), id, address.c_str());
+                // the session owns the socket now and ends with it
+                self->Close();
                 return;
             }
             else
