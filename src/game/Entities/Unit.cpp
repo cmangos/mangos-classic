@@ -10388,21 +10388,15 @@ void Unit::UpdateObjectScale()
 
 void Unit::UpdateModelData()
 {
-    if (CreatureModelInfo const* modelInfo = sObjectMgr.GetCreatureModelInfo(GetDisplayId()))
+    if (CreatureModelData const* modelData = sObjectMgr.GetCreatureModelData(GetDisplayId()))
     {
-        // creature_model_info has the values for the usual size of the model, tamed pets can be smaller
-        uint32 const displayId = GetDisplayId();
-        float nativeScale = IsCreature() ? static_cast<Creature const*>(this)->Creature::GetModelScale(displayId) : GetModelScale(displayId);
-        float currentScale = GetObjectScale();
-        float normalizedScale = nativeScale != 0 ? currentScale / nativeScale : 1;
-        // vanilla only - values need to be relative to either DBC scale for players or DB scale for creatures
-        SetFloatValue(UNIT_FIELD_BOUNDINGRADIUS, normalizedScale * modelInfo->bounding_radius);
+        // creature_model_data has the values of the model at size 1
+        SetFloatValue(UNIT_FIELD_BOUNDINGRADIUS, GetObjectScale() * modelData->BoundingRadius);
+        SetFloatValue(UNIT_FIELD_COMBATREACH, GetObjectScale() * modelData->CombatReach);
 
-        SetFloatValue(UNIT_FIELD_COMBATREACH, normalizedScale * modelInfo->combat_reach);
-
-        SetBaseWalkSpeed(modelInfo->SpeedWalk);
-        SetModelRunSpeed(modelInfo->SpeedRun);
-        SetBaseRunSpeed(modelInfo->SpeedRun, false);
+        SetBaseWalkSpeed(modelData->SpeedWalk);
+        SetModelRunSpeed(modelData->SpeedRun);
+        SetBaseRunSpeed(modelData->SpeedRun, false);
     }
 }
 

@@ -25,6 +25,7 @@ extern SQLStorage sCreatureStorage;
 extern SQLStorage sCreatureDataAddonStorage;
 extern SQLStorage sCreatureInfoAddonStorage;
 extern SQLStorage sCreatureModelStorage;
+extern SQLStorage sCreatureModelDataStorage;
 extern SQLStorage sEquipmentStorage;
 extern SQLStorage sPageTextStore;
 extern SQLStorage sItemStorage;

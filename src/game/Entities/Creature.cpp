@@ -1294,8 +1294,9 @@ void Creature::SelectLevel(uint32 forcedLevel /*= USE_DEFAULT_DATABASE_LEVEL*/)
 
     SetLevel(level);
 
-    // the size of beasts depends on their level
+    // the size of beasts depends on their level, bounding radius and combat reach depend on the size
     UpdateObjectScale();
+    UpdateModelData();
 
     //////////////////////////////////////////////////////////////////////////
     // Calculate level dependent stats
