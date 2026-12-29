@@ -128,6 +128,7 @@ struct CorruptedSaberVisual : public SpellScript
             caster->SetDisplayId(displayId);
             caster->SetName(temp->Name);
             caster->SetObjectScale(GetCreatureModelScale(displayId, temp->Family, caster->GetLevel()));
+            caster->UpdateModelData();
         }
 
         if (Unit* owner = caster->GetOwner())

@@ -23,7 +23,8 @@ const char CreatureInfodstfmt[] = "issiiiiiiiiiiiiiiiliiiiiiiiiffiiiiiiiffffffff
 const char CreatureDataAddonInfofmt[] = "iibbiis";
 const char CreatureConditionalSpawnSrcFmt[] = "iiix";
 const char CreatureConditionalSpawnDstFmt[] = "iii";
-const char CreatureModelfmt[] = "iffffbii";
+const char CreatureModelfmt[] = "ibii";
+const char CreatureModelDataTablefmt[] = "iffff";
 const char CreatureInfoAddonInfofmt[] = "iibbiis";
 const char EquipmentInfofmt[] = "iiii";
 const char GameObjectInfosrcfmt[] = "iiissiiifiiiiiiiiiiiiiiiiiiiiiiiiiiiis";
@@ -45,6 +46,7 @@ const char WorldSafeLocsFmt[] = "iiffffs";
 SQLStorage sCreatureStorage(CreatureInfosrcfmt, CreatureInfodstfmt, "entry", "creature_template");
 SQLStorage sCreatureDataAddonStorage(CreatureDataAddonInfofmt, "guid", "creature_addon");
 SQLStorage sCreatureModelStorage(CreatureModelfmt, "modelid", "creature_model_info");
+SQLStorage sCreatureModelDataStorage(CreatureModelDataTablefmt, "ModelDataId", "creature_model_data");
 SQLStorage sCreatureInfoAddonStorage(CreatureInfoAddonInfofmt, "entry", "creature_template_addon");
 SQLStorage sEquipmentStorage(EquipmentInfofmt, "entry", "creature_equip_template");
 SQLStorage sItemStorage(ItemPrototypesrcfmt, ItemPrototypedstfmt, "entry", "item_template");

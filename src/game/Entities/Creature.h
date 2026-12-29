@@ -357,13 +357,19 @@ struct CreatureClassLvlStats
 struct CreatureModelInfo
 {
     uint32 modelid;
-    float bounding_radius;
-    float combat_reach;
-    float SpeedWalk;
-    float SpeedRun;
     uint8 gender;
     uint32 modelid_other_gender;                            // The oposite gender for this modelid (male/female)
     uint32 modelid_alternative;                              // The oposite team. Generally for alliance totem
+};
+
+// Values of a model from CreatureModelData.dbc, shared by all model ids that use it
+struct CreatureModelData
+{
+    uint32 ModelDataId;
+    float BoundingRadius;                                   // at size 1
+    float CombatReach;                                      // at size 1
+    float SpeedWalk;                                        // rate of the base speed, yards per second in the table
+    float SpeedRun;                                         // rate of the base speed, yards per second in the table
 };
 
 struct CreatureConditionalSpawn

@@ -1020,6 +1020,9 @@ void World::SetInitialWorldSettings()
     sLog.outString("Loading Item Texts...");
     sObjectMgr.LoadItemTexts();
 
+    sLog.outString("Loading Creature Model Data...");
+    sObjectMgr.LoadCreatureModelData();
+
     sLog.outString("Loading Creature Model Based Info Data...");
     sObjectMgr.LoadCreatureModelInfo();
 
