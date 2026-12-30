@@ -950,9 +950,17 @@ bool Player::StoreNewItemInBestSlots(uint32 titem_id, uint32 titem_amount)
         if (msg != EQUIP_ERR_OK)
             break;
 
-        EquipNewItem(eDest, titem_id, true);
+        Item* equipped = EquipNewItem(eDest, titem_id, true);
         AutoUnequipOffhandIfNeed();
-        --titem_amount;
+
+        // thrown weapons: equip the whole stack, not a single one with the rest in the bag
+        uint32 equippedCount = 1;
+        if (equipped && equipped->GetMaxStackCount() > 1)
+        {
+            equippedCount = std::min(titem_amount, equipped->GetMaxStackCount());
+            equipped->SetCount(equippedCount);
+        }
+        titem_amount -= equippedCount;
     }
 
     if (titem_amount == 0)
