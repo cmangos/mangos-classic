@@ -572,13 +572,6 @@ void GameObject::Update(const uint32 diff)
         {
             sWorldState.HandleGameObjectRevertState(this);
 
-            // If nearby linked trap exists, despawn it
-            if (GameObject* linkedTrap = GetLinkedTrap())
-            {
-                linkedTrap->SetLootState(GO_JUST_DEACTIVATED);
-                linkedTrap->Delete();
-            }
-
             bool preventDespawn = false;
             switch (GetGoType())
             {
@@ -677,6 +670,14 @@ void GameObject::Update(const uint32 diff)
 
             if (!m_respawnDelay)
                 return;
+
+            // the object despawns: so does its linked trap, which is only summoned again at respawn (objects that stay
+            // in the world return above and keep their trap for the next use)
+            if (GameObject* linkedTrap = GetLinkedTrap())
+            {
+                linkedTrap->SetLootState(GO_JUST_DEACTIVATED);
+                linkedTrap->Delete();
+            }
 
             if (AI())
                 AI()->JustDespawned();
