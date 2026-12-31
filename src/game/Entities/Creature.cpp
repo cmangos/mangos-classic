@@ -2421,9 +2421,26 @@ bool Creature::LoadCreatureAddon(bool reload)
     return true;
 }
 
+float CreatureInfo::GetDisplayIdScale(uint32 displayId) const
+{
+    for (uint32 i = 0; i < MAX_CREATURE_MODEL; ++i)
+        if (DisplayId[i] && DisplayId[i] == displayId)
+            return DisplayIdScale[i];
+
+    // the model can be swapped for the other gender after it was chosen
+    for (uint32 i = 0; i < MAX_CREATURE_MODEL; ++i)
+        if (DisplayId[i])
+            if (CreatureModelInfo const* minfo = sObjectMgr.GetCreatureModelInfo(DisplayId[i]))
+                if (minfo->modelid_other_gender && minfo->modelid_other_gender == displayId)
+                    return DisplayIdScale[i];
+
+    return DEFAULT_OBJECT_SCALE;
+}
+
 float Creature::GetModelScale(uint32 displayId) const
 {
-    return GetCreatureModelScale(displayId, GetCreatureInfo()->Family, GetLevel());
+    // the client does not know the size from the DBC, so it is part of the sent scale
+    return GetCreatureModelScale(displayId, GetCreatureInfo()->Family, GetLevel()) * GetCreatureInfo()->GetDisplayIdScale(displayId);
 }
 
 /// Sends a message to LocalDefense and WorldDefense channels for players of the other team

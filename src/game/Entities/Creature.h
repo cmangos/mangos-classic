@@ -93,6 +93,7 @@ struct CreatureInfo
     uint32  MinLevel;
     uint32  MaxLevel;
     uint32  DisplayId[MAX_CREATURE_MODEL];
+    float   DisplayIdScale[MAX_CREATURE_MODEL];             // extra factor on top of the DBC size, normally 1
     uint32  DisplayIdProbability[MAX_CREATURE_MODEL];
     uint32  Faction;
     uint32  Family;                                         // enum CreatureFamily values (optional)
@@ -200,6 +201,8 @@ struct CreatureInfo
 
         return SKILL_SKINNING;                          // normal case
     }
+
+    float GetDisplayIdScale(uint32 displayId) const;
 
     bool isTameable() const
     {

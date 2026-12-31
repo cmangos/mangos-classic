@@ -428,6 +428,12 @@ void ObjectMgr::LoadCreatureTemplates()
 
         for (int j = 0; j < MAX_CREATURE_MODEL; ++j)
         {
+            if (cInfo->DisplayIdScale[j] <= 0.0f)
+            {
+                sLog.outErrorDb("Creature (Entry: %u) has invalid DisplayIdScale%d (%f), set to 1", cInfo->Entry, j + 1, cInfo->DisplayIdScale[j]);
+                const_cast<CreatureInfo*>(cInfo)->DisplayIdScale[j] = DEFAULT_OBJECT_SCALE;
+            }
+
             if (cInfo->DisplayId[j])
             {
                 CreatureDisplayInfoEntry const* displayEntry = sCreatureDisplayInfoStore.LookupEntry(cInfo->DisplayId[j]);
