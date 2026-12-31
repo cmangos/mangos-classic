@@ -1647,9 +1647,6 @@ void Aura::HandleAuraMounted(bool apply, bool Real)
         }
 
         uint32 display_id = Creature::ChooseDisplayId(ci);
-        CreatureModelInfo const* minfo = sObjectMgr.GetCreatureModelRandomGender(display_id);
-        if (minfo)
-            display_id = minfo->modelid;
 
         m_modifier.m_amount = display_id;
 

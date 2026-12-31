@@ -343,14 +343,12 @@ bool Creature::InitEntry(uint32 Entry, CreatureData const* data /*=nullptr*/, Ga
         return false;
     }
 
-    CreatureModelInfo const* minfo = sObjectMgr.GetCreatureModelRandomGender(display_id);
+    CreatureModelInfo const* minfo = sObjectMgr.GetCreatureModelInfo(display_id);
     if (!minfo)                                             // Cancel load if no model defined
     {
         sLog.outErrorDb("Creature (Entry: %u) has no model info defined in table `creature_model_info`, can't load.", Entry);
         return false;
     }
-
-    display_id = minfo->modelid;                            // it can be different (for another gender)
 
     SetNativeDisplayId(display_id);
 
@@ -682,8 +680,16 @@ uint32 Creature::ChooseDisplayId(const CreatureInfo* cinfo, const CreatureData* 
     // pick based on probability
     uint32 chanceTotal = 0;
     for (uint32 i = 0; i < MAX_CREATURE_MODEL; ++i)
+    {
         if (cinfo->DisplayId[i])
+        {
             chanceTotal += cinfo->DisplayIdProbability[i];
+
+            // the first model is used if there are no probabilities
+            if (!display_id)
+                display_id = cinfo->DisplayId[i];
+        }
+    }
 
     int32 roll = irand(0, std::max(int32(chanceTotal) - 1, 0)); // avoid 0
     for (uint32 i = 0; i < MAX_CREATURE_MODEL; ++i)
@@ -1221,16 +1227,8 @@ void Creature::SaveToDB(uint32 mapid)
         // The following if-else assumes that there are 4 model fields and needs updating if this is changed.
         static_assert(MAX_CREATURE_MODEL == 4, "Need to update custom model check for new/removed model fields.");
 
-        if (displayId != cinfo->DisplayId[0] && displayId != cinfo->DisplayId[1] &&
-                displayId != cinfo->DisplayId[2] && displayId != cinfo->DisplayId[3])
-        {
-            for (int i = 0; i < MAX_CREATURE_MODEL && displayId; ++i)
-                if (cinfo->DisplayId[i])
-                    if (CreatureModelInfo const* minfo = sObjectMgr.GetCreatureModelInfo(cinfo->DisplayId[i]))
-                        if (displayId == minfo->modelid_other_gender)
-                            displayId = 0;
-        }
-        else
+        if (displayId == cinfo->DisplayId[0] || displayId == cinfo->DisplayId[1] ||
+                displayId == cinfo->DisplayId[2] || displayId == cinfo->DisplayId[3])
             displayId = 0;
     }
 
@@ -2426,13 +2424,6 @@ float CreatureInfo::GetDisplayIdScale(uint32 displayId) const
     for (uint32 i = 0; i < MAX_CREATURE_MODEL; ++i)
         if (DisplayId[i] && DisplayId[i] == displayId)
             return DisplayIdScale[i];
-
-    // the model can be swapped for the other gender after it was chosen
-    for (uint32 i = 0; i < MAX_CREATURE_MODEL; ++i)
-        if (DisplayId[i])
-            if (CreatureModelInfo const* minfo = sObjectMgr.GetCreatureModelInfo(DisplayId[i]))
-                if (minfo->modelid_other_gender && minfo->modelid_other_gender == displayId)
-                    return DisplayIdScale[i];
 
     return DEFAULT_OBJECT_SCALE;
 }

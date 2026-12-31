@@ -1623,26 +1623,6 @@ uint32 ObjectMgr::GetCreatureModelOtherTeamModel(uint32 modelId) const
     return 0;
 }
 
-CreatureModelInfo const* ObjectMgr::GetCreatureModelRandomGender(uint32 display_id) const
-{
-    CreatureModelInfo const* minfo = GetCreatureModelInfo(display_id);
-    if (!minfo)
-        return nullptr;
-
-    // If a model for another gender exists, 50% chance to use it
-    if (minfo->modelid_other_gender != 0 && urand(0, 1) == 0)
-    {
-        CreatureModelInfo const* minfo_tmp = GetCreatureModelInfo(minfo->modelid_other_gender);
-        if (!minfo_tmp)
-        {
-            sLog.outErrorDb("Model (Entry: %u) has modelid_other_gender %u not found in table `creature_model_info`. ", minfo->modelid, minfo->modelid_other_gender);
-            return minfo;                                   // not fatal, just use the previous one
-        }
-        return minfo_tmp;
-    }
-    return minfo;
-}
-
 void ObjectMgr::LoadCreatureModelData()
 {
     sCreatureModelDataStorage.Load();
@@ -1690,20 +1670,6 @@ void ObjectMgr::LoadCreatureModelInfo()
             const_cast<CreatureModelInfo*>(minfo)->gender = GENDER_MALE;
         }
 
-        if (minfo->modelid_other_gender)
-        {
-            if (minfo->modelid_other_gender == minfo->modelid)
-            {
-                sLog.outErrorDb("Table `creature_model_info` has redundant modelid_other_gender model (%u) defined for model id %u.", minfo->modelid_other_gender, minfo->modelid);
-                const_cast<CreatureModelInfo*>(minfo)->modelid_other_gender = 0;
-            }
-            else if (!sCreatureDisplayInfoStore.LookupEntry(minfo->modelid_other_gender))
-            {
-                sLog.outErrorDb("Table `creature_model_info` has nonexistent modelid_other_gender model (%u) defined for model id %u.", minfo->modelid_other_gender, minfo->modelid);
-                const_cast<CreatureModelInfo*>(minfo)->modelid_other_gender = 0;
-            }
-        }
-
         if (minfo->modelid_alternative)
         {
             if (minfo->modelid_alternative == minfo->modelid)
@@ -1734,9 +1700,6 @@ void ObjectMgr::LoadCreatureModelInfo()
             if (minfo->gender != GENDER_FEMALE)
                 sLog.outErrorDb("Table `creature_model_info` have wrong gender %u for character race %u female model id %u", minfo->gender, race, raceEntry->model_f);
 
-            if (minfo->modelid_other_gender != raceEntry->model_m)
-                sLog.outErrorDb("Table `creature_model_info` have wrong other gender model id %u for character race %u female model id %u", minfo->modelid_other_gender, race, raceEntry->model_f);
-
             CreatureModelData const* modelData = GetCreatureModelData(raceEntry->model_f);
             if (modelData && modelData->BoundingRadius <= 0.0f)
             {
@@ -1751,9 +1714,6 @@ void ObjectMgr::LoadCreatureModelInfo()
         {
             if (minfo->gender != GENDER_MALE)
                 sLog.outErrorDb("Table `creature_model_info` have wrong gender %u for character race %u male model id %u", minfo->gender, race, raceEntry->model_m);
-
-            if (minfo->modelid_other_gender != raceEntry->model_f)
-                sLog.outErrorDb("Table `creature_model_info` have wrong other gender model id %u for character race %u male model id %u", minfo->modelid_other_gender, race, raceEntry->model_m);
 
             CreatureModelData const* modelData = GetCreatureModelData(raceEntry->model_m);
             if (modelData && modelData->BoundingRadius <= 0.0f)
@@ -6572,15 +6532,7 @@ uint32 ObjectMgr::GetTaxiMountDisplayId(uint32 id, Team team) const
     if (!mount_info)
         return 0;
 
-    uint16 mount_id = Creature::ChooseDisplayId(mount_info);
-    if (!mount_id)
-        return 0;
-
-    CreatureModelInfo const* minfo = GetCreatureModelRandomGender(mount_id);
-    if (minfo)
-        mount_id = minfo->modelid;
-
-    return mount_id;
+    return Creature::ChooseDisplayId(mount_info);
 }
 
 void ObjectMgr::LoadAreaTriggerTeleports()

@@ -507,7 +507,6 @@ class ObjectMgr
         GroupMap::iterator GetGroupMapBegin() { return mGroupMap.begin(); }
         GroupMap::iterator GetGroupMapEnd() { return mGroupMap.end(); }
 
-        CreatureModelInfo const* GetCreatureModelRandomGender(uint32 display_id) const;
         uint32 GetCreatureModelOtherTeamModel(uint32 modelId) const;
 
         PetLevelInfo const* GetPetLevelInfo(uint32 creature_id, uint32 level) const;
