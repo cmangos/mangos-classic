@@ -2144,7 +2144,6 @@ class Unit : public WorldObject
         void SetNativeDisplayId(uint32 modelId) { SetUInt32Value(UNIT_FIELD_NATIVEDISPLAYID, modelId); }
         void RestoreDisplayId();
 
-        float GetNativeScale() const override { return GetModelScale(GetNativeDisplayId()); }
         // size this unit has with the given model, without auras
         virtual float GetModelScale(uint32 displayId) const;
         // sets the size of the current model including auras

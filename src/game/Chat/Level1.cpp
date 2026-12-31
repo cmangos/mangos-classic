@@ -1185,7 +1185,7 @@ bool ChatHandler::HandleModifyScaleCommand(char* args)
             ChatHandler((Player*)target).PSendSysMessage(LANG_YOURS_SIZE_CHANGED, GetNameLink().c_str(), Scale);
     }
 
-    target->SetObjectScale(Scale);
+    target->SetObjectScale(target->GetModelScale(target->GetDisplayId()) * Scale);
     target->UpdateModelData();
 
     return true;
