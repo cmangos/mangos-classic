@@ -1,0 +1,3 @@
+ALTER TABLE db_version CHANGE COLUMN required_z2844_01_mangos_displayid_scale required_z2845_01_mangos_drop_other_gender bit;
+
+ALTER TABLE creature_model_info DROP COLUMN `modelid_other_gender`;

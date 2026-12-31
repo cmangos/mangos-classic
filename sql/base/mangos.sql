@@ -23,7 +23,7 @@ DROP TABLE IF EXISTS `db_version`;
 CREATE TABLE `db_version` (
   `version` varchar(120) DEFAULT NULL,
   `creature_ai_version` varchar(120) DEFAULT NULL,
-  `required_z2844_01_mangos_displayid_scale` bit(1) DEFAULT NULL
+  `required_z2845_01_mangos_drop_other_gender` bit(1) DEFAULT NULL
 ) ENGINE=MyISAM DEFAULT CHARSET=utf8 ROW_FORMAT=DYNAMIC COMMENT='Used DB version notes';
 
 --
@@ -1119,7 +1119,6 @@ DROP TABLE IF EXISTS `creature_model_info`;
 CREATE TABLE `creature_model_info` (
   `modelid` mediumint(8) unsigned NOT NULL DEFAULT '0',
   `gender` tinyint(3) unsigned NOT NULL DEFAULT '2',
-  `modelid_other_gender` mediumint(8) unsigned NOT NULL DEFAULT '0',
   `modelid_alternative` mediumint(8) unsigned NOT NULL DEFAULT '0',
   PRIMARY KEY (`modelid`)
 ) ENGINE=MyISAM DEFAULT CHARSET=utf8 COMMENT='Creature System (Model related info)';
@@ -1131,23 +1130,23 @@ CREATE TABLE `creature_model_info` (
 LOCK TABLES `creature_model_info` WRITE;
 /*!40000 ALTER TABLE `creature_model_info` DISABLE KEYS */;
 INSERT INTO `creature_model_info` VALUES
-(49,0,50,0),
-(50,1,49,0),
-(51,0,52,0),
-(52,1,51,0),
-(53,0,54,0),
-(54,1,53,0),
-(55,0,56,0),
-(56,1,55,0),
-(57,0,58,0),
-(58,1,57,0),
-(59,0,60,0),
-(60,1,59,0),
-(1478,0,1479,0),
-(1479,1,1478,0),
-(1563,0,1564,0),
-(1564,1,1563,0),
-(10045,2,0,0);
+(49,0,0),
+(50,1,0),
+(51,0,0),
+(52,1,0),
+(53,0,0),
+(54,1,0),
+(55,0,0),
+(56,1,0),
+(57,0,0),
+(58,1,0),
+(59,0,0),
+(60,1,0),
+(1478,0,0),
+(1479,1,0),
+(1563,0,0),
+(1564,1,0),
+(10045,2,0);
 /*!40000 ALTER TABLE `creature_model_info` ENABLE KEYS */;
 UNLOCK TABLES;
 
