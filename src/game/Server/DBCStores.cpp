@@ -945,9 +945,6 @@ float GetCreatureModelScale(uint32 displayId, uint32 familyId /*= 0*/, uint32 le
 
     float scale = displayInfo->scale > 0.0f ? displayInfo->scale : 1.0f;
 
-    // the family size is a lower limit, a model that is bigger by itself keeps its size
-    scale = std::max(scale, GetCreatureFamilyScale(familyId, level));
-
     // size of the model itself
     if (CreatureModelDataEntry const* modelData = sCreatureModelDataStore.LookupEntry(displayInfo->ModelId))
         if (modelData->Scale > 0.0f)
@@ -959,6 +956,9 @@ float GetCreatureModelScale(uint32 displayId, uint32 familyId /*= 0*/, uint32 le
             if (CreatureDisplayInfoEntry const* raceDisplayInfo = sCreatureDisplayInfoStore.LookupEntry(extraInfo->Gender == GENDER_FEMALE ? raceInfo->model_f : raceInfo->model_m))
                 if (raceDisplayInfo->scale > 0.0f)
                     scale *= raceDisplayInfo->scale;
+
+    // the family size is a lower limit, a model that is bigger by itself keeps its size
+    scale = std::max(scale, GetCreatureFamilyScale(familyId, level));
 
     // 1.8 sniffs show that creatures are never sent smaller than 0.1, even if the DBC value is lower
     return std::max(scale, 0.1f);
