@@ -528,7 +528,8 @@ void PlayerMenu::SendQuestGiverRequestItems(Quest const* pQuest, ObjectGuid npcG
     }
 
     // Only shown for incomplete quests, or ones that require items.
-    if (RequestItemsText.empty() || ((pQuest->GetReqItemsCount() == 0) && Completable))
+    // An incomplete quest must never skip to the reward window, even if it has no text.
+    if (Completable && (RequestItemsText.empty() || pQuest->GetReqItemsCount() == 0))
     {
         SendQuestGiverOfferReward(pQuest, npcGUID, true);
         return;
