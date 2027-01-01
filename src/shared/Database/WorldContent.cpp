@@ -27,6 +27,7 @@
 #include <cm/content/Content.h>
 #include <cm/content/Custom.h>
 
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <iostream>
@@ -224,6 +225,27 @@ std::string WorldContent::SetChangeActive(std::string const& name, bool active)
         return done.error();
     return active ? "It is made when the server starts again."
                   : "It is taken out when the server starts again: a clean world is installed, with your other changes.";
+}
+
+std::string DatabaseContent::Describe(std::string const& databaseInfo)
+{
+#ifdef DO_POSTGRESQL
+    char const* const server = " (PostgreSQL)";
+#else
+    if (databaseInfo.find(';') == std::string::npos)
+        return DatabaseMysqlOrSqlite::FindFile(databaseInfo) + " (SQLite)";
+    char const* const server = " (MySQL)";
+#endif
+
+    // hostname;port;username;password;database, or .;socket;username;password;database
+    std::string const host = databaseInfo.substr(0, databaseInfo.find(';'));
+    if (std::count(databaseInfo.begin(), databaseInfo.end(), ';') != 4)
+        return host + server;                               // not written well: any other part can be the password
+
+    size_t const second = host.size() + 1;
+    std::string const port = databaseInfo.substr(second, databaseInfo.find(';', second) - second);
+    std::string const name = databaseInfo.substr(databaseInfo.rfind(';') + 1);
+    return name + " at " + (host == "." ? port : host + ":" + port) + server;
 }
 
 bool DatabaseContent::PrepareAccounts(bool useLog)

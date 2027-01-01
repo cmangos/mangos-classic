@@ -411,12 +411,12 @@ bool Master::_StartDB()
     if (!DatabaseContent::AreAccountsReady(true) || !DatabaseContent::PrepareCharacters(true) || !DatabaseContent::PrepareLogs(true) || !WorldContent::Prepare("", true))
         return false;
 
-    sLog.outString("World Database total connections: %i", nConnections + 1);
+    sLog.outString("World Database: %s, connections: %i", DatabaseContent::Describe(dbstring).c_str(), nConnections + 1);
 
     ///- Initialise the world database
     if (!WorldDatabase.Initialize(dbstring.c_str(), nConnections))
     {
-        sLog.outError("Cannot connect to world database %s", dbstring.c_str());
+        sLog.outError("Cannot connect to world database %s", DatabaseContent::Describe(dbstring).c_str());
         return false;
     }
 
@@ -437,12 +437,12 @@ bool Master::_StartDB()
         WorldDatabase.HaltDelayThread();
         return false;
     }
-    sLog.outString("Character Database total connections: %i", nConnections + 1);
+    sLog.outString("Character Database: %s, connections: %i", DatabaseContent::Describe(dbstring).c_str(), nConnections + 1);
 
     ///- Initialise the Character database
     if (!CharacterDatabase.Initialize(dbstring.c_str(), nConnections))
     {
-        sLog.outError("Cannot connect to Character database %s", dbstring.c_str());
+        sLog.outError("Cannot connect to Character database %s", DatabaseContent::Describe(dbstring).c_str());
 
         ///- Wait for already started DB delay threads to end
         WorldDatabase.HaltDelayThread();
@@ -471,10 +471,10 @@ bool Master::_StartDB()
     }
 
     ///- Initialise the login database
-    sLog.outString("Login Database total connections: %i", nConnections + 1);
+    sLog.outString("Login Database: %s, connections: %i", DatabaseContent::Describe(dbstring).c_str(), nConnections + 1);
     if (!LoginDatabase.Initialize(dbstring.c_str(), nConnections))
     {
-        sLog.outError("Cannot connect to login database %s", dbstring.c_str());
+        sLog.outError("Cannot connect to login database %s", DatabaseContent::Describe(dbstring).c_str());
 
         ///- Wait for already started DB delay threads to end
         WorldDatabase.HaltDelayThread();
@@ -506,10 +506,10 @@ bool Master::_StartDB()
     }
 
     ///- Initialise the logs database
-    sLog.outString("Logs Database total connections: %i", nConnections + 1);
+    sLog.outString("Logs Database: %s, connections: %i", DatabaseContent::Describe(dbstring).c_str(), nConnections + 1);
     if (!LogsDatabase.Initialize(dbstring.c_str(), nConnections))
     {
-        sLog.outError("Cannot connect to logs database %s", dbstring.c_str());
+        sLog.outError("Cannot connect to logs database %s", DatabaseContent::Describe(dbstring).c_str());
 
         ///- Wait for already started DB delay threads to end
         WorldDatabase.HaltDelayThread();

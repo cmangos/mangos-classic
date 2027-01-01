@@ -49,6 +49,9 @@ namespace DatabaseContent
     bool PrepareCharacters(bool useLog);
     bool PrepareLogs(bool useLog);
 
+    // For the log: which database a setting leads to, without its user and its password
+    std::string Describe(std::string const& databaseInfo);
+
     // For mangosd, which only uses the accounts. False: realmd has not prepared them, and what to do was said
     bool AreAccountsReady(bool useLog);
 }

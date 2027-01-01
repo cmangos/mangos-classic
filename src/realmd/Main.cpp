@@ -422,11 +422,11 @@ bool StartDB()
     if (!DatabaseContent::PrepareAccounts(true))
         return false;
 
-    sLog.outString("Login Database total connections: %i", 1 + 1);
+    sLog.outString("Login Database: %s, connections: %i", DatabaseContent::Describe(dbstring).c_str(), 1 + 1);
 
     if (!LoginDatabase.Initialize(dbstring.c_str()))
     {
-        sLog.outError("Cannot connect to database");
+        sLog.outError("Cannot connect to login database %s", DatabaseContent::Describe(dbstring).c_str());
         return false;
     }
 
