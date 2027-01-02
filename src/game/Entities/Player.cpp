@@ -2463,7 +2463,11 @@ void Player::RegenerateHealth(uint32 diff)
     uint32 curValue = GetHealth();
     uint32 maxValue = GetMaxHealth();
 
-    if (curValue >= maxValue) return;
+    if (curValue >= maxValue)
+    {
+        m_healthRegenRemainder = 0.0f;
+        return;
+    }
 
     float HealthIncreaseRate = sWorld.getConfig(CONFIG_FLOAT_RATE_HEALTH);
 
@@ -2486,13 +2490,18 @@ void Player::RegenerateHealth(uint32 diff)
             addvalue *= 1.5;
     }
 
-    // always regeneration bonus (including combat)
-    addvalue += GetTotalAuraModifier(SPELL_AURA_MOD_HEALTH_REGEN_IN_COMBAT);
+    // always regeneration bonus (including combat), the aura amount is health per 5 seconds
+    addvalue += GetTotalAuraModifier(SPELL_AURA_MOD_HEALTH_REGEN_IN_COMBAT) / 5.0f;
 
     if (addvalue < 0)
         addvalue = 0;
 
-    ModifyHealth(int32(addvalue * float(diff) / 1000));
+    // keep the fraction for the next tick: small bonuses (e.g. 2 health per 5 seconds) would be lost otherwise
+    float const regen = addvalue * float(diff) / 1000 + m_healthRegenRemainder;
+    int32 const health = int32(regen);
+    m_healthRegenRemainder = regen - float(health);
+
+    ModifyHealth(health);
 }
 
 Creature* Player::GetNPCIfCanInteractWith(ObjectGuid guid, uint32 npcflagmask)

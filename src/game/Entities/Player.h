@@ -2458,6 +2458,7 @@ class Player : public Unit
         float m_ammoDPSMin;
         float m_ammoDPSMax;
         int32 m_highestAmmoMod;
+        float m_healthRegenRemainder = 0.0f;                // fraction of health left over from the last regeneration tick
 
         //////////////////// Rest System/////////////////////
         time_t time_inn_enter;
