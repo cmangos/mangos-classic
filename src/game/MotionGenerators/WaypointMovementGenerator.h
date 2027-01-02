@@ -73,7 +73,7 @@ class WaypointMovementGenerator<Creature>
     public:
         WaypointMovementGenerator(Creature&) :
             i_nextMoveTime(0), m_scriptTime(0), m_lastReachedWaypoint(0), m_pathId(0),
-            m_pathDuration(0), m_PathOrigin(), m_speedChanged(false), m_forcedMovement(FORCED_MOVEMENT_NONE)
+            m_pathDuration(0), m_PathOrigin(), m_pathTruncated(false), m_speedChanged(false), m_forcedMovement(FORCED_MOVEMENT_NONE)
         {}
         ~WaypointMovementGenerator() override { i_path = nullptr; }
         void Initialize(Creature& creature);
@@ -125,6 +125,7 @@ class WaypointMovementGenerator<Creature>
         std::list<int32> m_nodeIndexes;
         WaypointPathOrigin m_PathOrigin;
 
+        bool m_pathTruncated;                               // sent path ends before the node, the rest has to follow
         bool m_speedChanged;
         ForcedMovement m_forcedMovement;
 
