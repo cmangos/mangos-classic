@@ -1713,9 +1713,10 @@ void Spell::EffectTeleportUnits(SpellEffectIndex eff_idx)
     {
         if (unitTarget->IsPlayer() && unitTarget->IsMoving())
             position.z += 0.5f;
+        // these destinations are fixed in the world: a passenger leaves its transport, else the client would load it aboard again
+        auto isWorldLocation = [](uint32 target) { return target == TARGET_LOCATION_DATABASE || target == TARGET_LOCATION_CASTER_HOME_BIND; };
         unitTarget->NearTeleportTo(position.x, position.y, position.z, orientation, unitTarget == m_caster,
-            m_spellInfo->EffectImplicitTargetA[eff_idx] == TARGET_LOCATION_DATABASE ||
-            m_spellInfo->EffectImplicitTargetB[eff_idx] == TARGET_LOCATION_DATABASE);
+            isWorldLocation(m_spellInfo->EffectImplicitTargetA[eff_idx]) || isWorldLocation(m_spellInfo->EffectImplicitTargetB[eff_idx]));
     }
     else if (unitTarget->IsPlayer())
     {
