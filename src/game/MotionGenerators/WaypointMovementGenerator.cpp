@@ -310,6 +310,36 @@ static const uint32 MinimumPathTime = 6000;
 // client need to receive new path before the end of previous path (much higher value have been seen in sniff)
 static const uint32 PreSendTime     = 1500;
 
+// SMSG_MONSTER_MOVE packs each intermediate point as an offset to the destination: 11 bits for x and y, 10 bits for z,
+// in steps of 0.25. Bigger offsets wrap around and the client runs a huge detour at a huge speed.
+static const float MaxPackedOffsetXY = 250.f;
+static const float MaxPackedOffsetZ  = 125.f;
+
+// cut the path at the last point up to which it can be sent in one packet, return true if it was cut
+static bool TruncateToPacketBounds(PointsArray& path)
+{
+    if (path.size() < 3)
+        return false;
+
+    // bounds of the intermediate points, the start point (index 0) is sent unpacked
+    Vector3 low = path[1];
+    Vector3 high = path[1];
+    for (size_t i = 2; i < path.size(); ++i)
+    {
+        Vector3 const& point = path[i];
+        low = low.min(point);
+        high = high.max(point);
+        if (point.x - low.x > MaxPackedOffsetXY || high.x - point.x > MaxPackedOffsetXY ||
+            point.y - low.y > MaxPackedOffsetXY || high.y - point.y > MaxPackedOffsetXY ||
+            point.z - low.z > MaxPackedOffsetZ || high.z - point.z > MaxPackedOffsetZ)
+        {
+            path.resize(i);
+            return true;
+        }
+    }
+    return false;
+}
+
 // build and send path to next node
 void WaypointMovementGenerator<Creature>::SendNextWayPointPath(Creature& creature)
 {
@@ -402,9 +432,17 @@ void WaypointMovementGenerator<Creature>::SendNextWayPointPath(Creature& creatur
         nextNode = &nodeAfterItr->second;
     }
 
+    // the rest of a too long path is sent when the creature gets near the end of this part
+    m_pathTruncated = TruncateToPacketBounds(genPath);
+    if (m_pathTruncated)
+    {
+        while (!m_nodeIndexes.empty() && m_nodeIndexes.back() >= int32(genPath.size()))
+            m_nodeIndexes.pop_back();
+    }
+
     Movement::MoveSplineInit init(creature);
     init.MovebyPath(genPath);
-    if (nextNode->orientation && nextNode->delay != 0)
+    if (nextNode->orientation && nextNode->delay != 0 && !m_pathTruncated)
         init.SetFacing(*nextNode->orientation);
     if (m_forcedMovement == FORCED_MOVEMENT_WALK)
         init.SetWalk(true);
@@ -417,7 +455,13 @@ void WaypointMovementGenerator<Creature>::SendNextWayPointPath(Creature& creatur
     m_pathDuration = init.Launch();
 
     // remove presend time if next node have no delay
-    if (nextNode->delay == 0)
+    if (m_pathTruncated)
+    {
+        // a short part is run to its end, else it would be sent again at each update
+        if (m_pathDuration > int32(2 * PreSendTime))
+            m_pathDuration -= PreSendTime;
+    }
+    else if (nextNode->delay == 0)
         m_pathDuration -= PreSendTime;
     if (i_path->size() == 1)
         m_lastReachedWaypoint = 0;
@@ -476,7 +520,12 @@ bool WaypointMovementGenerator<Creature>::Update(Creature& creature, const uint3
         }
         else
         {
-            if (creature.movespline->Finalized())
+            if (creature.movespline->Finalized() && m_pathTruncated && m_nodeIndexes.empty())
+            {
+                // end of a partial path, the node is not reached yet
+                SendNextWayPointPath(creature);
+            }
+            else if (creature.movespline->Finalized())
             {
                 // we arrived to a node either by movespline finalized or node reached while creature continue to move
                 // the spline ended on the node: the creature is stopped while the node scripts and the AI run
@@ -490,7 +539,7 @@ bool WaypointMovementGenerator<Creature>::Update(Creature& creature, const uint3
                 if (m_pathDuration <= 0)
                 {
                     // time to send new packet
-                    if (m_currentWaypointNode->second.delay == 0)
+                    if (m_currentWaypointNode->second.delay == 0 || m_pathTruncated)
                         SendNextWayPointPath(creature);
                 }
                 else
