@@ -180,8 +180,12 @@ std::string Antispam::GetInfo() const
 
     if (auto const session = sWorld.FindSession(_account))
     {
+        // this runs in the world thread, so read the session as it is now and not as it was with the last message
+        Sender sender;
+        UpdateSender(sender);
+
         ret << "Spam information for player " << session->GetPlayerName() << " account " << _account << ":\n"
-            << "Online: " << age / IN_MILLISECONDS << " seconds Distance traveled: " << GetDistanceTraveled()
+            << "Online: " << age / IN_MILLISECONDS << " seconds Distance traveled: " << GetDistanceTraveled(sender)
             << " Account level: " << session->GetAccountMaxLevel() << "\n";
 
         silenced = sAntispamMgr.IsSilenced(session);
@@ -294,53 +298,53 @@ void Antispam::PartyInvite(const ObjectGuid& to)
     _partyInviteTargets.insert(to);
 }
 
-void Antispam::UpdateSender()
+void Antispam::UpdateSender(Sender &sender) const
 {
     auto const session = sWorld.FindSession(_account);
 
     if (!session)
         return;
 
-    _sender.accountLevel = session->GetAccountMaxLevel();
-    _sender.silenced = sAntispamMgr.IsSilenced(session);
-    _sender.playerName = session->GetPlayerName();
-    _sender.address = session->GetRemoteAddress();
+    sender.accountLevel = session->GetAccountMaxLevel();
+    sender.silenced = sAntispamMgr.IsSilenced(session);
+    sender.playerName = session->GetPlayerName();
+    sender.address = session->GetRemoteAddress();
 
     auto const anticheat = dynamic_cast<const SessionAnticheat *>(session->GetAnticheat());
 
-    _sender.fingerprint = anticheat ? anticheat->GetFingerprint() : 0;
-    _sender.distanceTraveled = 0.f;
+    sender.fingerprint = anticheat ? anticheat->GetFingerprint() : 0;
+    sender.distanceTraveled = 0.f;
 
     if (auto const player = session->GetPlayer())
     {
         // slight adjustment to account level logic to account for increasing character levels in the session
-        if (player->GetLevel() > _sender.accountLevel)
-            _sender.accountLevel = player->GetLevel();
+        if (player->GetLevel() > sender.accountLevel)
+            sender.accountLevel = player->GetLevel();
 
-        _sender.lastMovement = player->m_movementInfo.ctime;
+        sender.lastMovement = player->m_movementInfo.ctime;
 
         if (anticheat)
-            _sender.distanceTraveled = anticheat->GetDistanceTraveled();
+            sender.distanceTraveled = anticheat->GetDistanceTraveled();
     }
 }
 
 void Antispam::NewMessage(const std::string &msg)
 {
-    UpdateSender();
+    UpdateSender(_sender);
 
     _pendingMessages.push_back(msg);
 
     sAntispamMgr.ScheduleAnalysis(shared_from_this());
 }
 
-float Antispam::GetDistanceTraveled() const
+float Antispam::GetDistanceTraveled(const Sender &sender) const
 {
     auto const movementTimeout = sAnticheatConfig.GetAntispamRepetitionMovementTimeout() * IN_MILLISECONDS;
 
-    if (WorldTimer::getMSTime() - _sender.lastMovement > movementTimeout)
+    if (WorldTimer::getMSTime() - sender.lastMovement > movementTimeout)
         return 0.f;
 
-    return _sender.distanceTraveled;
+    return sender.distanceTraveled;
 }
 
 uint32 Antispam::RepetitionScore() const
@@ -364,7 +368,7 @@ uint32 Antispam::RepetitionScore() const
 
     if (auto const distanceScale = sAnticheatConfig.GetAntispamRepetitionDistanceScale())
     {
-        auto const distanceTraveled = GetDistanceTraveled();
+        auto const distanceTraveled = GetDistanceTraveled(_sender);
 
         // avoid division by zero, value will never be negative
         if (distanceTraveled > 0.f)
